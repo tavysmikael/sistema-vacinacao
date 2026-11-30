@@ -117,7 +117,7 @@ resp_sync *sincronizar_1_svc(lote_sync *argp, struct svc_req *req)
         res.status=ST_INVALIDO;res.confirmados.confirmados_len=0;res.confirmados.confirmados_val=confirmados;
         return &res;
     }
-    int soma=0;
+    long long soma=0; /* evita overflow mesmo ao receber inteiros de estoque inválidos */
     for(int j=0;j<RPC_NUM_ITENS;j++) {
         int cota=item_eh_vacina(j)?VACINAS_POR_MUNICIPIO:CONSULTAS_POR_PERIODO;
         if(argp->estoque[j]<0 || argp->estoque[j]>cota) res.status=ST_INVALIDO;

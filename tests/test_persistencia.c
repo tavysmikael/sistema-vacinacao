@@ -34,6 +34,9 @@ int main(void)
 
     AtendimentoReg a;memset(&a,0,sizeof a);a.municipio=5;a.seq=1;a.usuario_id=make_id(UF_MG,1,1);a.uf_usuario=UF_MG;a.mun_origem=0;a.item=0;a.quando=1;
     strcpy(a.uid,"00000000000000000000000000000001");
+    a.usuario_id=make_id(UF_MG,1,9999);
+    CHECAR(estado_registrar_atendimento(&a)==-1,"evento de usuário local sem cadastro recusado");
+    a.usuario_id=make_id(UF_MG,1,1);
     sqlite3 *db=NULL;sqlite3_open(estado,&db);
     sqlite3_exec(db,"CREATE TRIGGER falha BEFORE INSERT ON pendencias BEGIN SELECT RAISE(ABORT,'falha injetada'); END",NULL,NULL,NULL);
     CHECAR(estado_registrar_atendimento(&a)==-1 && arm_atendimento_contar()==0,"falha de pendência reverte atendimento");

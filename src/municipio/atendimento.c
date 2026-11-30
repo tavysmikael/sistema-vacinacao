@@ -35,8 +35,7 @@ static void responder(RespostaIpc *r, int status, const char *fmt, ...)
  * Descobre quem é o usuário.
  *   1. cache local (funciona offline)
  *   2. Estado, por RPC (cadastro oficial) -> guarda no cache
- *   3. OFFLINE: aceita só morador deste município, reconhecido pelo próprio ID
- *      (ASSUNÇÃO A13: o ID carrega UF e município de origem)
+ *   3. OFFLINE: recusa usuário sem cache; formato do ID não comprova cadastro.
  * Retorna 1 se identificou.
  */
 static int identificar(uint64_t id, UsuarioCache *u, RespostaIpc *r)

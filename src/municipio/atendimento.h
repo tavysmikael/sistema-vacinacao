@@ -13,7 +13,7 @@ void atendimento_iniciar(int municipio);
 /* Executa pedido p, preenchendo resposta r; efeitos persistidos antes do sucesso. */
 void atendimento_processar(const PedidoIpc *p, RespostaIpc *r);
 
-/* Força a pergunta "quem tem este serviço mais perto?" ao Estado (menu 4). */
+/* Pede ao estado destino com estoque para usuario_id/item e preenche r; sem retorno. */
 void atendimento_solicitar_outro(uint64_t usuario_id, int item, RespostaIpc *r);
 
 #endif

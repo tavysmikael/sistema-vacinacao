@@ -101,7 +101,7 @@ int tcp_proxima_linha(ConexaoTcp *c, char *linha, size_t tam)
     char *fim = memchr(c->buf, '\n', c->len);
     if (fim == NULL) return 0;
     size_t n = (size_t)(fim - c->buf);
-    if (tam == 0 || n >= tam) { tcp_fechar(c); return 0; }
+    if (tam == 0 || n >= tam || memchr(c->buf,'\0',n)) { tcp_fechar(c); return 0; }
     size_t copiar = n < tam - 1 ? n : tam - 1;
     memcpy(linha, c->buf, copiar);
     linha[copiar] = '\0';

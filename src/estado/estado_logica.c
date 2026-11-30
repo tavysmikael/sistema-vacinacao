@@ -66,7 +66,7 @@ void estado_finalizar(void) { arm_estado_fechar(); }
 int estado_consultar_usuario(uint64_t id, UsuarioReg *out)
 {
     unsigned uf = id_estado(id);
-    if (uf == 0 || id_municipio(id) == 0 || id_pessoa(id) == 0) return EST_INVALIDO;
+    if (uf == 0 || uf>NUM_UFS || id_municipio(id) == 0 || id_pessoa(id) == 0) return EST_INVALIDO;
 
     if (uf != UF_MG) {
         /* Outra UF: o cadastro oficial não está aqui. Decodificamos o ID. */
@@ -109,6 +109,9 @@ int estado_buscar_atendimento(int origem, int item, uint64_t usuario_id,
                               ResultadoEncaminhamento *rota, char *chave, size_t tam_chave)
 {
     if (!municipio_valido(origem) || !item_valido(item)) return EST_INVALIDO;
+    UsuarioReg usuario;
+    int status=estado_consultar_usuario(usuario_id,&usuario);
+    if(status!=EST_OK && status!=EST_EXTERNO) return status;
 
     /* 1. Quem tem o serviço? (estoque conhecido pela última sincronização) */
     int disponivel[NUM_MUNICIPIOS];
@@ -230,6 +233,8 @@ int estado_registrar_atendimento(const AtendimentoReg *ev)
         id_municipio(ev->usuario_id) == 0 || id_pessoa(ev->usuario_id) == 0 ||
         (ev->uf_usuario == UF_MG &&
          ev->mun_origem != municipio_de_codigo((int)id_municipio(ev->usuario_id)))) return -1;
+    UsuarioReg usuario;
+    if(ev->uf_usuario==UF_MG && arm_usuario_buscar(ev->usuario_id,&usuario)!=1) return -1;
     if (arm_estado_transacao_iniciar() != 0) return -1;
     int rc = registrar_atendimento_na_transacao(ev);
     if (rc < 0) { arm_estado_transacao_desfazer(); return -1; }

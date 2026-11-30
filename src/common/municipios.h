@@ -2,8 +2,7 @@
 /*
  * municipios.h — os 10 municípios de Minas Gerais do trabalho.
  *
- * O valor do enum é o índice usado em TODO o sistema: linha/coluna da matriz
- * do grafo, posição nos vetores do Dijkstra, etc.
+ * O valor do enum é o índice usado nas tabelas de estoque, no RPC e nas FIFOs.
  * O código do município dentro do ID de 64 bits é (índice + 1), para que
  * 0 signifique "inválido".
  */
