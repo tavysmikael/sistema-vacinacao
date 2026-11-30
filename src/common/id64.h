@@ -39,8 +39,11 @@ uint64_t make_id(unsigned estado, unsigned municipio, uint64_t pessoa);
 /* Extrai o código municipal do identificador recebido. */
 unsigned id_mun(uint64_t id);
 
+/* Extrai de id o código estadual; retorna o valor bruto do campo. */
 unsigned id_estado(uint64_t id);
+/* Extrai de id o código municipal; retorna o valor bruto do campo. */
 unsigned id_municipio(uint64_t id);   /* código do município (índice + 1 para MG) */
+/* Extrai de id o identificador pessoal; retorna o valor bruto do campo. */
 uint64_t id_pessoa(uint64_t id);
 
 /* Aceita "123456789" (decimal) ou "UF.MUN.PESSOA" (ex.: "13.1.5"). 0 se inválido. */

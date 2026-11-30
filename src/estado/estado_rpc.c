@@ -29,6 +29,7 @@ int _rpcsvcdirty = 0;
 
 /* ------------------------- 1. CONSULTAR_USUARIO ------------------------- */
 
+/* Consulta ID em argp; req é contexto RPC não utilizado; devolve resultado estático. */
 resp_usuario *consultar_usuario_1_svc(uid64 *argp, struct svc_req *req)
 {
     static resp_usuario res;
@@ -53,6 +54,7 @@ resp_usuario *consultar_usuario_1_svc(uid64 *argp, struct svc_req *req)
 
 /* ------------------------- 2. CADASTRAR_USUARIO ------------------------- */
 
+/* Cadastra dados em argp; req não utilizado; devolve status/ID em memória estática. */
 resp_cadastro *cadastrar_usuario_1_svc(pedido_cadastro *argp, struct svc_req *req)
 {
     static resp_cadastro res;
@@ -64,6 +66,7 @@ resp_cadastro *cadastrar_usuario_1_svc(pedido_cadastro *argp, struct svc_req *re
 
 /* ------------------------ 3. BUSCAR_ATENDIMENTO ------------------------- */
 
+/* Busca destino para argp; req não utilizado; retorna destino/autorização estáticos. */
 resp_busca *buscar_atendimento_1_svc(pedido_busca *argp, struct svc_req *req)
 {
     static resp_busca res;
@@ -82,6 +85,7 @@ resp_busca *buscar_atendimento_1_svc(pedido_busca *argp, struct svc_req *req)
 
 /* ------------------------ 4. VALIDAR_AUTORIZACAO ------------------------ */
 
+/* Confere autorização em argp; req não utilizado; retorna status/mensagem estáticos. */
 resp_validacao *validar_autorizacao_1_svc(pedido_validacao *argp, struct svc_req *req)
 {
     static resp_validacao res;
@@ -98,6 +102,7 @@ resp_validacao *validar_autorizacao_1_svc(pedido_validacao *argp, struct svc_req
 
 /* ---------------------------- 5. SINCRONIZAR ---------------------------- */
 
+/* Persiste lote argp e responde ACKs/repasses; req não utilizado; resultado estático. */
 resp_sync *sincronizar_1_svc(lote_sync *argp, struct svc_req *req)
 {
     static resp_sync res;
@@ -114,10 +119,11 @@ resp_sync *sincronizar_1_svc(lote_sync *argp, struct svc_req *req)
     }
     int soma=0;
     for(int j=0;j<RPC_NUM_ITENS;j++) {
-        if(argp->estoque[j]<0 || argp->estoque[j]>50) res.status=ST_INVALIDO;
+        int cota=item_eh_vacina(j)?VACINAS_POR_MUNICIPIO:CONSULTAS_POR_PERIODO;
+        if(argp->estoque[j]<0 || argp->estoque[j]>cota) res.status=ST_INVALIDO;
         if(item_eh_vacina(j)) soma+=argp->estoque[j];
     }
-    if(soma>50 || res.status!=ST_OK) {
+    if(soma>VACINAS_POR_MUNICIPIO || res.status!=ST_OK) {
         res.status=ST_INVALIDO;res.confirmados.confirmados_len=0;res.confirmados.confirmados_val=confirmados;
         return &res;
     }
@@ -173,6 +179,10 @@ int estado_rpc_iniciar(int porta)
         close(sock);
         return -1;
     }
+
+    /* libtirpc espera um socket já em escuta quando ele é fornecido pelo
+     * chamador; o RPC nativo do macOS fazia isso implicitamente. */
+    if(listen(sock,SOMAXCONN)<0) { perror("listen RPC");close(sock);return -1; }
 
     /* Transforma o socket num "transporte" ONC RPC sobre TCP. */
     SVCXPRT *transp = svctcp_create(sock, 0, 0);

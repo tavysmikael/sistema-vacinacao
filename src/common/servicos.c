@@ -39,7 +39,7 @@ void estoque_inicial(int municipio, int estoque[NUM_ITENS])
 {
     estoque[ITEM_CONSULTA] = CONSULTAS_POR_PERIODO;
 
-#if MODO_ESTOQUE_VACINA == MODO_POR_TIPO
+#if defined(MODO_POR_TIPO) && MODO_ESTOQUE_VACINA == MODO_POR_TIPO
     (void)municipio;
     estoque[ITEM_INFLUENZA]     = VACINAS_POR_MUNICIPIO;
     estoque[ITEM_FEBRE_AMARELA] = VACINAS_POR_MUNICIPIO;

@@ -18,6 +18,7 @@ typedef struct {
     size_t len;
 } ConexaoTcp;
 
+/* Inicializa c assumindo fd e buffer vazio; sem retorno. */
 void tcp_iniciar(ConexaoTcp *c, int fd);
 
 /* Conecta em host:porta com limite de tempo. Retorna fd ou -1. */
@@ -35,6 +36,7 @@ int tcp_receber(ConexaoTcp *c);
 /* Tira a próxima linha completa do buffer (sem '\n'). 1 = havia linha, 0 = não. */
 int tcp_proxima_linha(ConexaoTcp *c, char *linha, size_t tam);
 
+/* Fecha fd de c e esvazia buffer; pode ser repetido, sem retorno. */
 void tcp_fechar(ConexaoTcp *c);
 
 #endif

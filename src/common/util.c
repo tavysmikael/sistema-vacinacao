@@ -106,10 +106,13 @@ int separar_host_porta(const char *texto, char *host, size_t tam_host, int *port
     if (n == 0 || n >= tam_host) return 0;
     memcpy(host, texto, n);
     host[n] = '\0';
-    char *fim;
-    errno = 0;
-    long p = strtol(dois_pontos + 1, &fim, 10);
-    if (errno || fim == dois_pontos + 1 || *fim || p <= 1024 || p > 65535) return 0;
-    *porta = p;
-    return 1;
+    return porta_ler(dois_pontos+1,porta);
+}
+
+int porta_ler(const char *texto,int *porta)
+{
+    if(!texto || *texto<'0' || *texto>'9') return 0;
+    char *fim;errno=0;long p=strtol(texto,&fim,10);
+    if(errno || *fim || p<=1024 || p>65535) return 0;
+    *porta=(int)p;return 1;
 }

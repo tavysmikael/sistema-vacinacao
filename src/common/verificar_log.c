@@ -6,7 +6,7 @@
 
 int main(int argc,char **argv)
 {
-    if(argc!=3) { fprintf(stderr,"uso: %s banco_municipal codigo_municipio_0_a_9\n",argv[0]);return 2; }
+    if(argc!=3 && argc!=4) { fprintf(stderr,"uso: %s banco_municipal codigo_municipio_0_a_9 [hash_final_esperado]\n",argv[0]);return 2; }
     int mun=-1;char extra;
     if(sscanf(argv[2],"%d%c",&mun,&extra)!=1 || mun<0 || mun>9) return 2;
     sqlite3 *db=NULL;sqlite3_stmt *st=NULL;
@@ -26,6 +26,7 @@ int main(int argc,char **argv)
         snprintf(anterior,sizeof anterior,"%s",hash);ultima=seq;n++;
     }
     if(rc!=SQLITE_DONE) ok=0;
+    if(argc==4 && strcmp(anterior,argv[3])) { fprintf(stderr,"INTEGRIDADE FALHOU: âncora externa divergente\n");ok=0; }
     sqlite3_finalize(st);sqlite3_close(db);
     if(ok) printf("INTEGRIDADE OK: %d eventos; âncora %s\n",n,anterior);
     return ok?0:1;

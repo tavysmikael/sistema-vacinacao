@@ -24,6 +24,8 @@ typedef struct {
 
 /* Define endpoint host/porta e identidade municipal; não conecta, sem retorno. */
 void ce_configurar(const char *host, int porta, int municipio);
+/* Libera cliente RPC e socket próprios ao encerrar; sem parâmetros/retorno. */
+void ce_finalizar(void);
 /* Retorna 1 se a última comunicação teve sucesso e não há queda simulada. */
 int  ce_online(void);
 /* Habilita/desabilita queda conforme ligado; desconecta ao habilitar, sem retorno. */

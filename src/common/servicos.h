@@ -17,9 +17,13 @@ typedef enum {
     NUM_ITENS
 } Item;
 
+/* Verifica código item; devolve 1 se representa um serviço, 0 caso contrário. */
 int item_valido(int item);
+/* Classifica item; retorna 1 para vacina e 0 para consulta/código inválido. */
 int item_eh_vacina(int item);
+/* Devolve nome estático do item, ou "?" para código inválido. */
 const char *item_nome(int item);        /* "Vacina Influenza", "Consulta" ... */
+/* Devolve código textual estático do item para o protocolo federal, ou "?". */
 const char *item_codigo(int item);      /* "VAC_INFLUENZA", "CONSULTA" (usado no socket) */
 
 /* Estoque inicial de um município (depende de MODO_ESTOQUE_VACINA em config.h). */

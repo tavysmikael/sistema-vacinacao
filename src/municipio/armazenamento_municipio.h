@@ -63,6 +63,8 @@ int armm_eventos_pendentes(EventoLocal *v, int max);    /* retorna quantos */
 int armm_eventos_contar_pendentes(void);
 /* Marca sequência seq após ACK do estado; retorna 0/-1. */
 int armm_evento_marcar_sincronizado(int seq);
+/* Consulta ACK da sequência seq; retorna 1 sincronizado, 0 pendente/ausente, -1 erro. */
+int armm_evento_esta_sincronizado(int seq);
 /* Percorre eventos chamando cb com ctx; retorna 0/-1. */
 int armm_eventos_listar(void (*cb)(const EventoLocal *, void *), void *ctx);
 

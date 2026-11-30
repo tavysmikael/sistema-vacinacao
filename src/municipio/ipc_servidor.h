@@ -16,6 +16,7 @@ int  ipc_ler_pedido(int fd, PedidoIpc *p);
 /* Escreve a resposta na FIFO particular do usuário. 0 = ok. */
 int  ipc_responder(const PedidoIpc *p, const RespostaIpc *r);
 
+/* Fecha FIFO, remove caminho e libera lock municipal; sem parâmetros/retorno. */
 void ipc_remover(void);
 
 #endif

@@ -2,7 +2,7 @@
 /*
  * config.h — TODAS as decisões que podem mudar ficam aqui.
  *
- * Itens marcados [A CONFIRMAR] dependem do professor (dúvidas enviadas ao professor).
+ * Itens marcados [A CONFIRMAR] ainda dependem de confirmação do professor.
  * Mudou a regra? Mude só este arquivo e recompile (make clean && make).
  */
 #ifndef CONFIG_H
@@ -18,7 +18,7 @@
 #ifndef MUNICIPIO_BITS              /* pode testar outro valor: make ... CFLAGS+=-DMUNICIPIO_BITS=13 */
 #define MUNICIPIO_BITS  13
 #endif
-#define PESSOA_BITS     (64 - ESTADO_BITS - MUNICIPIO_BITS)   /* 43 */
+#define PESSOA_BITS     (64 - ESTADO_BITS - MUNICIPIO_BITS)   /* padrão: 46 */
 
 /* 0 = estado/município/pessoa; 1 = pessoa/município/estado, do bit alto ao baixo. */
 #ifndef ID_ORDEM
@@ -39,7 +39,6 @@
 /* Estoque  [A CONFIRMAR: 50 doses totais ou 50 de cada tipo]         */
 /* ------------------------------------------------------------------ */
 #define MODO_TOTAL      1   /* 50 doses no total, divididas entre os tipos */
-#define MODO_POR_TIPO   2   /* 50 doses de CADA tipo */
 #define MODO_ESTOQUE_VACINA  MODO_TOTAL
 
 #define VACINAS_POR_MUNICIPIO    50

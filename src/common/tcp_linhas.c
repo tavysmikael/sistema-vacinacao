@@ -33,7 +33,7 @@ int tcp_conectar(const char *host, int porta, int timeout_seg)
 
     /* connect não bloqueante + select: não trava o Estado se a Federação não responder */
     int flags = fcntl(fd, F_GETFL, 0);
-    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    if(flags<0 || fcntl(fd,F_SETFL,flags|O_NONBLOCK)<0) { close(fd);freeaddrinfo(res);return -1; }
     rc = connect(fd, res->ai_addr, res->ai_addrlen);
     freeaddrinfo(res);
     if (rc < 0 && errno != EINPROGRESS) { close(fd); return -1; }
@@ -47,7 +47,7 @@ int tcp_conectar(const char *host, int porta, int timeout_seg)
         socklen_t n = sizeof erro;
         if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &erro, &n) < 0 || erro != 0) { close(fd); return -1; }
     }
-    fcntl(fd, F_SETFL, flags);          /* volta ao modo bloqueante */
+    if(fcntl(fd,F_SETFL,flags)<0) { close(fd);return -1; }
     struct timeval limite={timeout_seg,0};
     setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&limite,sizeof limite);
     return fd;

@@ -40,11 +40,16 @@ typedef struct {
     char texto[256];       /* INFO, ou a linha original se DESCONHECIDA */
 } FedMensagem;
 
+/* Escreve identificação do estado em buf limitado a tam; sem retorno. */
 void fedp_montar_ola(char *buf, size_t tam);
+/* Serializa pendência p em buf limitado a tam; sem retorno. */
 void fedp_montar_pendencia(char *buf, size_t tam, const PendenciaReg *p);
+/* Serializa final de lote com qtd em buf limitado a tam; sem retorno. */
 void fedp_montar_fim(char *buf, size_t tam, int qtd);
+/* Serializa fechamento periodo/qtd em buf limitado a tam; sem retorno. */
 void fedp_montar_fechado(char *buf, size_t tam, int periodo, int qtd);
 
+/* Interpreta linha, devolvendo estrutura com tipo e campos reconhecidos. */
 FedMensagem fedp_interpretar(const char *linha);
 
 #endif

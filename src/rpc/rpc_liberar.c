@@ -2,9 +2,8 @@
 /*
  * rpc_liberar.c — libera a memória que o XDR alocou ao decodificar respostas.
  *
- * Fica separado porque a API antiga do ONC RPC exige converter cada função
- * xdr_* para o tipo genérico xdrproc_t (o compilador moderno reclama desses casts).
- * Compilado com as mesmas flags do código gerado pelo rpcgen.
+ * Usa as funções tipadas geradas com uma operação XDR_FREE, evitando casts
+ * incompatíveis. É código próprio, compilado com todos os avisos habilitados.
  */
 #include "rpc_liberar.h"
 #include <string.h>

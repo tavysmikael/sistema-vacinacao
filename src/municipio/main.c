@@ -241,6 +241,7 @@ int main(int argc, char **argv)
 
     log_msg("Encerrando município.");
     ipc_remover();
+    ce_finalizar();
     armm_fechar();
     log_fechar();
     return 0;

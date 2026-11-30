@@ -6,6 +6,7 @@
 
 #include "../common/db_sqlite.h"
 #include "../common/log_doses.h"
+#include "../common/config.h"
 
 static sqlite3 *g_db = NULL;
 static int g_municipio;
@@ -74,7 +75,8 @@ int armm_registrar_atendimento(EventoLocal *ev)
     sqlite3_bind_int(limite,1,ev->item);sqlite3_bind_int(limite,2,ev->item);
     if(sqlite3_step(limite)!=SQLITE_ROW) { sqlite3_finalize(limite);goto erro; }
     int usados=sqlite3_column_int(limite,0);sqlite3_finalize(limite);
-    if(usados>=50) { db_exec(g_db,"ROLLBACK");return 1; }
+    int cota=item_eh_vacina(ev->item)?VACINAS_POR_MUNICIPIO:CONSULTAS_POR_PERIODO;
+    if(usados>=cota) { db_exec(g_db,"ROLLBACK");return 1; }
 
     sqlite3_stmt *identidade = db_preparar(g_db,
         "SELECT lower(hex(randomblob(16))), COALESCE((SELECT MAX(seq) FROM eventos),0)+1,"
@@ -141,7 +143,8 @@ int armm_receber_repasses(int periodo,const int total[NUM_ITENS])
         int recebido=sqlite3_column_int(st,0),usados=sqlite3_column_int(st,1);sqlite3_finalize(st);
         if(total[item]<recebido) goto erro;
         int disponivel=item_eh_vacina(item)?estoque_total_vacinas(e):e[ITEM_CONSULTA];
-        int espaco=50-usados-disponivel;
+        int cota=item_eh_vacina(item)?VACINAS_POR_MUNICIPIO:CONSULTAS_POR_PERIODO;
+        int espaco=cota-usados-disponivel;
         int qtd=total[item]-recebido;
         if(espaco<0) espaco=0;
         if(qtd>espaco) qtd=espaco;
@@ -236,6 +239,17 @@ int armm_evento_marcar_sincronizado(int seq)
     sqlite3_bind_text(st, 1, ST_EVT_SINCRONIZADO, -1, SQLITE_STATIC);
     sqlite3_bind_int(st, 2, seq);
     return db_passo_fim(g_db, st);
+}
+
+int armm_evento_esta_sincronizado(int seq)
+{
+    sqlite3_stmt *st=db_preparar(g_db,"SELECT status=? FROM eventos WHERE seq=?");
+    if(!st) return -1;
+    sqlite3_bind_text(st,1,ST_EVT_SINCRONIZADO,-1,SQLITE_STATIC);sqlite3_bind_int(st,2,seq);
+    int rc=sqlite3_step(st),res=0;
+    if(rc==SQLITE_ROW) res=sqlite3_column_int(st,0);
+    else if(rc!=SQLITE_DONE) res=-1;
+    sqlite3_finalize(st);return res;
 }
 
 int armm_eventos_listar(void (*cb)(const EventoLocal *, void *), void *ctx)

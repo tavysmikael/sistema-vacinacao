@@ -48,6 +48,8 @@ static void desconectar(void)
     marcar(0);
 }
 
+void ce_finalizar(void) { desconectar(); }
+
 void ce_simular_queda(int ligado)
 {
     g_queda_simulada = ligado;

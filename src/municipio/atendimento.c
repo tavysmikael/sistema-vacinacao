@@ -83,7 +83,8 @@ static int registrar(const UsuarioCache *u, int item, const char *chave, int mun
 
     int estoque[NUM_ITENS];
     armm_estoque_ler(estoque);
-    int sincronizou = ce_sincronizar() > 0;    /* online: já envia; offline: fica na fila */
+    ce_sincronizar(); /* um lote pode confirmar eventos anteriores, sem alcançar este */
+    int sincronizou = armm_evento_esta_sincronizado(ev.seq)==1;
     char curto[32];
     id_formatar_curto(u->id, curto, sizeof curto);
 
@@ -92,7 +93,7 @@ static int registrar(const UsuarioCache *u, int item, const char *chave, int mun
             sincronizou ? ST_EVT_SINCRONIZADO : ST_EVT_PENDENTE);
     responder(r, IPC_OK, "ATENDIDO em %s: %s para %s.\nEstoque de %s agora: %d.\nEvento #%d: %s.",
               municipio_nome(g_municipio), item_nome(item), u->nome, item_nome(item), estoque[item],
-              ev.seq, sincronizou ? "SINCRONIZADO com o Estado" : "PENDENTE_SINCRONIZACAO (Estado offline)");
+              ev.seq, sincronizou ? "SINCRONIZADO com o Estado" : "PENDENTE_SINCRONIZACAO (aguardando confirmação)");
     return 0;
 }
 
