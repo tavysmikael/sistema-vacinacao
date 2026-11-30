@@ -1,0 +1,9 @@
+# Plataforma: Linux ou Unix (macOS). Usa APIs POSIX; NAO roda em Windows.
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential rpcsvc-proto libtirpc-dev sqlite3 libsqlite3-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY . .
+RUN make -j2 && make test
+CMD ["make", "cenarios"]

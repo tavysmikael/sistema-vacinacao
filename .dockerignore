@@ -1,0 +1,10 @@
+# Plataforma: Linux ou Unix (macOS). Usa APIs POSIX; NAO roda em Windows.
+.git
+bin
+build
+data
+*.db
+*.log
+.env*
+.DS_Store
+.vscode
