@@ -1,0 +1,22 @@
+# Plataforma: Linux ou Unix (macOS). Usa APIs POSIX; NAO roda em Windows.
+/bin/
+/build/
+/data/
+*.o
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.log
+*_svc.c
+*_clnt.c
+*_xdr.c
+/src/rpc/saude.h
+.DS_Store
+.vscode/
+.idea/
+*~
+*.swp
+.env
+.env.*
+!.env.example
