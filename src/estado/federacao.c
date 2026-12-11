@@ -43,6 +43,14 @@ static void enviar(const char *linha)
     log_msg("SOCKET -> Federação: %s", linha);
 }
 
+void fed_informar_periodo(void)
+{
+    static int ultimo=0;int atual=arm_meta_ler_int("periodo",1);
+    if(fed_conectada() && atual!=ultimo) {
+        char linha[64];snprintf(linha,sizeof linha,"PERIODO %d",atual);enviar(linha);ultimo=atual;
+    }
+}
+
 int fed_conectar(void)
 {
     if (fed_conectada()) return 0;
@@ -75,7 +83,10 @@ static void enviar_uma(const PendenciaReg *p, void *ctx)
     enviar(linha);
 #else
     if(notificacao_entregar(NOTIFICACAO_ORIGEM_HOST,NOTIFICACAO_ORIGEM_PORTA,linha,p->id)) return;
-    if(arm_pendencia_mudar_status(p->id,"ENVIADA")) return;
+    /* Mesmo em entrega direta, o federal recebe o token e confirma a ciência.
+     * Sua retransmissão é segura porque a origem deduplica pelo UID. */
+    if(!fed_conectada()) return;
+    enviar(linha);
 #endif
     ((CtxEnvio *)ctx)->qtd++;
 }
@@ -103,7 +114,7 @@ static void tratar(const char *linha)
     case FED_MSG_OK:
         break;
     case FED_MSG_LOTE: {
-        int rc=arm_repasse_distribuir(m.periodo,m.doses);
+        int rc=arm_repasse_distribuir(m.periodo,m.doses,m.consultas);
         log_msg("REPASSE federal: período %d, %d doses, resultado %d (1 novo, 0 reenvio)",m.periodo,m.doses,rc);
         snprintf(resp,sizeof resp,"LOTE_ACK %d %d",m.periodo,rc);
         enviar(resp);break;
@@ -123,7 +134,7 @@ static void tratar(const char *linha)
         fed_enviar_pendencias();
         break;
     case FED_MSG_ACK:
-        if (arm_pendencia_mudar_status(m.id, "ENVIADA") == 0)
+        if (arm_pendencia_confirmar(m.id) == 0)
             log_msg("FEDERAÇÃO confirmou pendência #%lld -> ENVIADA", m.id);
         break;
     case FED_MSG_INFO:

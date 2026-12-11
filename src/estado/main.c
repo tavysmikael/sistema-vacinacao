@@ -134,6 +134,8 @@ int main(int argc, char **argv)
     mostrar_menu();
 
     while (!g_sair) {
+        if(estado_atualizar_periodo()) { fprintf(stderr,"Erro ao renovar período\n");break; }
+        fed_informar_periodo();
         fd_set leitura = svc_fdset;           /* sockets que o RPC está usando */
         FD_SET(STDIN_FILENO, &leitura);
         if (fed_conectada()) FD_SET(fed_fd(), &leitura);

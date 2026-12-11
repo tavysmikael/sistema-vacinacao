@@ -11,6 +11,8 @@
 
 /* Abre/cria o banco em caminho, com espera por lock; retorna conexão ou NULL. */
 sqlite3 *db_abrir(const char *caminho);
+/* Aceita banco vazio ou esquema v2; recusa versões antigas sem apagar dados; 0/-1. */
+int db_validar_versao(sqlite3 *db);
 /* Executa SQL sem parâmetros no banco informado; 0 sucesso/-1 erro. */
 int db_exec(sqlite3 *db, const char *sql);                 /* 0 ok, -1 erro */
 /* Prepara SQL na conexão db; devolve statement que o chamador deve finalizar. */

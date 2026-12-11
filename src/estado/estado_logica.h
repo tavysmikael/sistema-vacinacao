@@ -55,6 +55,8 @@ void estado_atualizar_estoque(int municipio, const int estoque[NUM_ITENS]);
 /* Fechamento do período: imprime relatório de ajustes e fecha pendências.
  * Retorna o período fechado; *fechadas recebe quantas pendências foram fechadas (pode ser NULL). */
 int estado_fechar_periodo(int *fechadas);
+/* Fecha ciclos de 30 dias decorridos pelo relógio configurável; retorna 0/-1. */
+int estado_atualizar_periodo(void);
 
 /* Telas do terminal */
 /* Exibe estoques conhecidos no stdout; sem parâmetros/retorno. */

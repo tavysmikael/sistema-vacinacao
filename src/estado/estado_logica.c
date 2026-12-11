@@ -10,6 +10,7 @@
 #include "../common/id64.h"
 #include "../common/municipios.h"
 #include "../common/util.h"
+#include "../common/periodo.h"
 
 
 /* Usuários de demonstração: 2 por município, IDs 13.<mun>.1 e 13.<mun>.2 */
@@ -56,6 +57,7 @@ static int semear_se_vazio(void)
 int estado_iniciar(const char *caminho_db)
 {
     if (arm_estado_abrir(caminho_db) != 0) return -1;
+    if(!arm_meta_ler_int("inicio_periodo",0) && arm_meta_gravar_int("inicio_periodo",(int)saude_agora())) return -1;
     return semear_se_vazio();
 }
 
@@ -197,7 +199,8 @@ static int registrar_atendimento_na_transacao(const AtendimentoReg *ev)
     p.mun_atendimento = ev->municipio;
     p.item = ev->item;
     p.qtd = 1;
-    p.periodo = arm_meta_ler_int("periodo", 1);
+    p.periodo = ev->periodo;
+    snprintf(p.token,sizeof p.token,"%s",ev->uid);
     snprintf(p.status, sizeof p.status, "ABERTA");
 
     if (ev->uf_usuario != UF_MG) {
@@ -226,7 +229,8 @@ int estado_registrar_atendimento(const AtendimentoReg *ev)
 {
     /* Uma confirmação só pode sair depois de persistir TODOS os efeitos.
      * Assim uma falha na pendência não transforma um reenvio em perda silenciosa. */
-    if (!ev || strlen(ev->uid)!=32 || strspn(ev->uid,"0123456789abcdef")!=32 ||
+    if (!ev || ev->periodo<1 || ev->emergencia<0 || ev->emergencia>1 ||
+        (ev->emergencia && !EMERGENCIA_HABILITADA) || strlen(ev->uid)!=32 || strspn(ev->uid,"0123456789abcdef")!=32 ||
         !municipio_valido(ev->municipio) || ev->seq <= 0 ||
         !item_valido(ev->item) || ev->uf_usuario != (int)id_estado(ev->usuario_id) ||
         ev->uf_usuario < 1 || ev->uf_usuario > NUM_UFS ||
@@ -234,7 +238,7 @@ int estado_registrar_atendimento(const AtendimentoReg *ev)
         (ev->uf_usuario == UF_MG &&
          ev->mun_origem != municipio_de_codigo((int)id_municipio(ev->usuario_id)))) return -1;
     UsuarioReg usuario;
-    if(ev->uf_usuario==UF_MG && arm_usuario_buscar(ev->usuario_id,&usuario)!=1) return -1;
+    if(!ev->emergencia && ev->uf_usuario==UF_MG && arm_usuario_buscar(ev->usuario_id,&usuario)!=1) return -1;
     if (arm_estado_transacao_iniciar() != 0) return -1;
     int rc = registrar_atendimento_na_transacao(ev);
     if (rc < 0) { arm_estado_transacao_desfazer(); return -1; }
@@ -258,7 +262,7 @@ static void somar_pendencia(const PendenciaReg *p, void *ctx)
     if (municipio_valido(p->mun_atendimento)) b->prestou[p->mun_atendimento] += p->qtd;
 }
 
-int estado_fechar_periodo(int *fechadas)
+static int fechar_em(int *fechadas,int inicio)
 {
     if(arm_estado_transacao_iniciar()) return -1;
     int periodo = arm_meta_ler_int("periodo", 1);
@@ -279,7 +283,7 @@ int estado_fechar_periodo(int *fechadas)
     /* Autorizações não expiram no fechamento: atendimento confirmado localmente
      * pode chegar atrasado após uma partição de rede. */
     int n3 = 0;
-    if(n1<0 || n2<0 || n3<0 || arm_meta_gravar_int("periodo", periodo + 1) ||
+    if(n1<0 || n2<0 || n3<0 || arm_meta_gravar_int("inicio_periodo",inicio) || arm_meta_gravar_int("periodo", periodo + 1) ||
        arm_meta_gravar_int("ultimo_fechado",periodo) || arm_meta_gravar_int("ultima_qtd_fechada",n1+n2)) goto erro_fechamento;
     if(arm_estado_transacao_confirmar()) return -1;
     if (fechadas) *fechadas = (n1 < 0 ? 0 : n1) + (n2 < 0 ? 0 : n2);
@@ -291,6 +295,18 @@ int estado_fechar_periodo(int *fechadas)
     return periodo;
 erro_fechamento:
     arm_estado_transacao_desfazer();return -1;
+}
+
+int estado_fechar_periodo(int *fechadas) { return fechar_em(fechadas,(int)saude_agora()); }
+int estado_atualizar_periodo(void)
+{
+    int inicio=arm_meta_ler_int("inicio_periodo",(int)saude_agora());
+    int n=0;
+    while(saude_agora()-(long long)inicio>=periodo_duracao()) {
+        inicio+=periodo_duracao();
+        if(++n>1000000 || fechar_em(NULL,inicio)<0) return -1;
+    }
+    return 0;
 }
 
 /* ------------------------------ telas ------------------------------- */

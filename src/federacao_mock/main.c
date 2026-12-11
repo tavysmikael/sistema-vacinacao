@@ -20,6 +20,10 @@
 #include "../common/tcp_linhas.h"
 #include "../common/util.h"
 #include "../common/notificacao.h"
+#include "../common/token.h"
+#include "../common/municipios.h"
+#include "../common/db_sqlite.h"
+#include <sys/stat.h>
 
 #define MAX_REGISTRADAS 128
 
@@ -33,6 +37,7 @@ static int  g_n_recebidas = 0;
 static int  g_periodo = 1;
 static char g_origem_host[128]="127.0.0.1";
 static int g_origem_porta=9200;
+static sqlite3 *g_db=NULL;
 
 static void enviar(const char *linha)
 {
@@ -59,10 +64,26 @@ static void tratar_linha(const char *linha)
     char resp[128];
     long long id;
     log_msg("SOCKET <- Estado: %s", linha);
-    if (strncmp(linha, "OLA ", 4) == 0) {
+    int periodo;
+    if(sscanf(linha,"PERIODO %d",&periodo)==1 && periodo>0) { g_periodo=periodo; }
+    else if (strncmp(linha, "OLA ", 4) == 0) {
+        char sigla[3];int uf,p;
+        if(sscanf(linha,"OLA %2s %d %d",sigla,&uf,&p)==3 && p>0) g_periodo=p;
         snprintf(g_nome_estado, sizeof g_nome_estado, "%s", linha + 4);
         enviar("OK");
-    } else if (sscanf(linha, "PENDENCIA %lld", &id) == 1) {
+    } else if (strncmp(linha,"TOKEN ",6)==0) {
+        Token token;if(token_ler(linha,&token)) { log_msg("TOKEN inválido");return; }id=token.id;
+        char chave[80];
+        if(*token.uid) snprintf(chave,sizeof chave,"%s",token.uid);
+        else snprintf(chave,sizeof chave,"%d:%lld",token.uf_atendimento,token.id);
+        sqlite3_stmt *st=db_preparar(g_db,"INSERT OR IGNORE INTO tokens(token,payload) VALUES(?,?)");
+        if(!st) return;
+        sqlite3_bind_text(st,1,chave,-1,SQLITE_TRANSIENT);sqlite3_bind_text(st,2,linha,-1,SQLITE_TRANSIENT);
+        if(db_passo_fim(g_db,st)) return;
+        st=db_preparar(g_db,"SELECT payload FROM tokens WHERE token=?");if(!st) return;
+        sqlite3_bind_text(st,1,chave,-1,SQLITE_TRANSIENT);
+        int igual=sqlite3_step(st)==SQLITE_ROW && !strcmp((const char *)sqlite3_column_text(st,0),linha);sqlite3_finalize(st);
+        if(!igual) { log_msg("TOKEN conflitante");return; }
         if(notificacao_entregar(g_origem_host,g_origem_porta,linha,id)) {
             log_msg("Origem indisponível: pendência #%lld continua ABERTA no estado",id);return;
         }
@@ -82,6 +103,8 @@ int main(int argc, char **argv)
     if(argc>3 || (argc>1 && !porta_ler(argv[1],&porta))) return 2;
     if(argc>2 && !separar_host_porta(argv[2],g_origem_host,sizeof g_origem_host,&g_origem_porta)) return 2;
     signal(SIGPIPE, SIG_IGN);
+    mkdir(DIR_DADOS,0755);g_db=db_abrir(DIR_DADOS "/federal_mock.db");
+    if(!g_db || db_validar_versao(g_db) || db_exec(g_db,"CREATE TABLE IF NOT EXISTS tokens(token TEXT PRIMARY KEY,payload TEXT);PRAGMA user_version=2;")) return 1;
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = ao_sinal;
@@ -147,7 +170,7 @@ int main(int argc, char **argv)
                 for (int i = 0; i < g_n_recebidas; i++) printf("  %s\n", g_recebidas[i]);
                 break;
             case 5:
-                snprintf(msg,sizeof msg,"LOTE %d 500",g_periodo);
+                snprintf(msg,sizeof msg,"LOTE %d %d %d",g_periodo,NUM_MUNICIPIOS*VACINAS_POR_MUNICIPIO,NUM_MUNICIPIOS*CONSULTAS_POR_PERIODO);
                 enviar(msg);break;
             case 0: g_sair = 1; break;
             default: if (linha[0]) printf("Opção inválida.\n");
@@ -157,5 +180,6 @@ int main(int argc, char **argv)
     }
     tcp_fechar(&g_estado);
     close(escuta);
+    sqlite3_close(g_db);
     return 0;
 }

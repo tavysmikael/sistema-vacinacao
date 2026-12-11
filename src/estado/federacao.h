@@ -7,6 +7,8 @@
 #define FEDERACAO_H
 
 void fed_configurar(const char *host, int porta);
+/* Informa o período vigente ao simulador após renovação/reconexão; sem retorno. */
+void fed_informar_periodo(void);
 int  fed_conectar(void);            /* 0 = conectado */
 void fed_desconectar(void);
 int  fed_conectada(void);

@@ -50,3 +50,16 @@ void db_copiar_texto(sqlite3_stmt *st, int col, char *dest, size_t tam)
     const unsigned char *t = sqlite3_column_text(st, col);
     snprintf(dest, tam, "%s", t ? (const char *)t : "");
 }
+
+int db_validar_versao(sqlite3 *db)
+{
+    sqlite3_stmt *st=db_preparar(db,"PRAGMA user_version");if(!st) return -1;
+    int rc=sqlite3_step(st),versao=rc==SQLITE_ROW?sqlite3_column_int(st,0):-1;sqlite3_finalize(st);
+    if(versao==2) return 0;
+    st=db_preparar(db,"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
+    if(!st) return -1;
+    rc=sqlite3_step(st);int vazio=rc==SQLITE_ROW && sqlite3_column_int(st,0)==0;sqlite3_finalize(st);
+    if(versao==0 && vazio) return 0;
+    fprintf(stderr,"Banco anterior/incompatível: preserve um backup e use um banco novo para o esquema v2. Nenhum dado foi migrado ou apagado.\n");
+    return -1;
+}

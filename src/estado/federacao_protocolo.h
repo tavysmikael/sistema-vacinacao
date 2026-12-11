@@ -37,6 +37,7 @@ typedef struct {
     long long id;          /* ACK */
     int periodo;           /* FECHAMENTO */
     int doses;
+    int consultas;
     char texto[256];       /* INFO, ou a linha original se DESCONHECIDA */
 } FedMensagem;
 
