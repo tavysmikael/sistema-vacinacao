@@ -1,0 +1,101 @@
+#!/usr/bin/env expect
+# Plataforma: Linux ou Unix (macOS). Usa APIs POSIX; NAO roda em Windows.
+# Exercita teclas reais em um PTY e verifica efeitos nos bancos isolados.
+set timeout 25
+set raiz [file dirname [file dirname [file normalize [info script]]]]
+set temporario [exec mktemp -d /tmp/saude_painel.XXXXXX]
+file link -symbolic $temporario/bin $raiz/bin
+file link -symbolic $temporario/config $raiz/config
+foreach nome {Makefile src tests build} {file link -symbolic $temporario/$nome $raiz/$nome}
+cd $temporario
+set env(SAUDE_FIFO_DIR) "$temporario/fifos"
+set env(TERM) xterm-256color
+log_user 0
+log_file -a $temporario/terminal.out
+set verificacoes 0
+proc sql {arquivo consulta esperado} {
+    global verificacoes spawn_id
+    for {set i 0} {$i < 100} {incr i} {
+        # O terminal de teste também precisa consumir a saída; caso contrário
+        # sua fila cheia bloqueia ncurses antes de processar novas teclas.
+        expect -timeout 0 { -re {.+} {} timeout {} eof {error "Painel encerrou durante consulta SQL"} }
+        if {![catch {exec sqlite3 -cmd {.timeout 1000} $arquivo $consulta} resultado] && $resultado eq $esperado} {
+            incr verificacoes
+            puts "OK: $consulta = $esperado"
+            return
+        }
+        after 100
+    }
+    error "Timeout SQL: $consulta; esperado $esperado"
+}
+proc tela {texto} {
+    expect {
+        -exact $texto {return}
+        timeout {error "Tela não exibiu: $texto"}
+        eof {error "Painel encerrou antes de exibir: $texto"}
+    }
+}
+if {[catch {
+    spawn -noecho $raiz/bin/painel --rpc 27100 --fed 29000 --origem 29200
+    stty rows 32 columns 110 < $spawn_out(slave,name)
+    tela "Lote inicial solicitado"
+    sql data/estado_mg.db {select count(*) from lotes} 1
+    sql data/uberaba.db {select quantidade from estoque where item=0} 25
+    # Início -> usuário; cadastro em cache e atendimento real.
+    send -- "1"
+    after 300
+    send -- "5\r"
+    after 500
+    send -- "2\r"
+    after 300
+    send -- "0\r"
+    sql data/uberaba.db {select quantidade from estoque where item=0} 24
+    sql data/estado_mg.db {select count(*) from atendimentos} 1
+    # F8 derruba só o município selecionado; F2 retorna ao usuário.
+    send -- "\033\13319~"
+    after 400
+    send -- "\033OQ"
+    after 300
+    send -- "3\r"
+    sql data/uberaba.db {select count(*) from eventos where status='PENDENTE_SINCRONIZACAO'} 1
+    # Retorna conexão e sincroniza, sem duplicar.
+    send -- "\033\13319~"
+    after 400
+    send -- "\033\13320~"
+    sql data/estado_mg.db {select count(*) from atendimentos} 2
+    send -- "\033\13320~"
+    after 300
+    sql data/estado_mg.db {select count(*) from atendimentos} 2
+    # A opção 6 realmente executa os testes, sem parar os serviços do painel.
+    send -- "\033OP"
+    after 300
+    send -- "6"
+    set timeout 120
+    tela "RESULTADO: 34"
+    incr verificacoes
+    puts "OK: testes de integração executados dentro do painel"
+    set timeout 25
+    send -- "\021"
+    tela "Demonstração encerrada."
+    expect eof
+    set resultado [wait]
+    if {[lindex $resultado 3] != 0} {error "Painel retornou erro: $resultado"}
+    # Uma nova execução nas mesmas portas prova liberação de sockets e lock.
+    spawn -noecho $raiz/bin/painel --rpc 27100 --fed 29000 --origem 29200
+    stty rows 32 columns 110 < $spawn_out(slave,name)
+    tela "Lote inicial solicitado"
+    sql data/estado_mg.db {select count(*) from lotes} 1
+    send -- "\021"
+    tela "Demonstração encerrada."
+    expect eof
+    wait
+    puts "Painel: $verificacoes verificações passaram; navegação, atendimento, offline, sincronização e reabertura."
+} mensagem]} {
+    catch {send -- "\021"}
+    catch {expect eof}
+    catch {wait}
+    puts stderr "FALHA: $mensagem"
+    puts stderr "Evidências: $temporario"
+    exit 1
+}
+puts "Evidências: $temporario"
