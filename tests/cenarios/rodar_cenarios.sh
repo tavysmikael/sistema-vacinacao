@@ -60,12 +60,21 @@ usuario uberaba 13.1.2 '2\n1\n4\n0\n' b.out
 contem 'b) indicação estadual sem grafos' b.out 'Destino com estoque: Frutal'
 contem 'b) atendimento no destino' b.out 'ATENDIDO em Frutal'
 igual 'b) pendência municipal' "$(sql data/estado_mg.db 'select count(*) from pendencias where tipo=1')" 1
+usuario frutal 13.2.1 '3\n0\n' c_interno.out
+contem 'c) Uberlândia atendida em Frutal no mesmo estado' c_interno.out 'ATENDIDO em Frutal'
+igual 'c) compensação interna não altera lote federal' "$(sql data/estado_mg.db 'select sum(doses) from lotes')" 500
 usuario uberaba 25.1.7 '2\n2\n0\n' c.out
 contem 'c) pessoa de outro estado' c.out 'ATENDIDO em Uberaba'
 comando fed 1
 esperar_sql data/origem.db 'select count(*) from caixa_municipal' 1
 esperar_sql data/estado_mg.db "select count(*) from pendencias where tipo=2 and status='ENVIADA'" 1
 contem 'c) estado e município de origem notificados' logs/origem.log 'MUNICÍPIO DE ORIGEM 1 notificado'
+igual 'd) origem externa tem cota seguinte 49' "$(sql data/origem.db 'select cota_seguinte from debitos')" 49
+comando fed 1
+sleep 0.3
+igual 'd) token reenviado não duplica débito' "$(sql data/origem.db 'select sum(qtd) from debitos')" 1
+igual 'h) federal mantém ciência persistente do token' "$(sql data/federal_mock.db 'select count(*) from tokens')" 1
+contem 'h) federal recebe fotografia das pendências' logs/fed.log 'SYNC 0'
 kill "$PID_estado"; wait "$PID_estado" || true
 usuario uberaba 13.1.1 '2\n2\n0\n' d.out
 contem 'd) atende com estado desligado' d.out PENDENTE_SINCRONIZACAO
@@ -90,6 +99,9 @@ igual 'e) exatamente 50 consultas' "$(sql data/uberlandia.db 'select count(*) fr
 igual 'e) estoque zerado, nunca negativo' "$(sql data/uberlandia.db 'select sum(quantidade) from estoque')" 0
 comando uberlandia 6
 igual 'e) repasse repetido não libera cota adicional' "$(sql data/uberlandia.db 'select count(*) from eventos')" 100
+usuario uberlandia 13.2.1 '9\n3\n0\n' g.out
+contem 'g) emergência atendida sem estoque' g.out EMERGENCIAL
+igual 'g) dívida emergencial persistente' "$(sql data/uberlandia.db 'select qtd from dividas where item=3')" 1
 comando fed 3
 esperar_sql data/estado_mg.db "select valor from meta where chave='periodo'" 2
 contem 'f) compensação aparece no balanço' logs/estado.log ajuste
@@ -97,6 +109,11 @@ comando fed 5
 esperar_sql data/estado_mg.db 'select count(*) from lotes' 2
 igual 'f) origem recebe 24 doses influenza, acumulando 49' "$(sql data/estado_mg.db 'select total from repasses where municipio=0 and item=0')" 49
 igual 'f) prestador recebe 11, acumulando 21' "$(sql data/estado_mg.db 'select total from repasses where municipio=5 and item=1')" 21
+comando uberlandia 6
+esperar_sql data/uberlandia.db 'select quantidade from estoque where item=3' 48
+ok 'f) renovação mensal concede 50 menos compensação e dívida'
+igual 'f) dívida quitada pelo lote seguinte' "$(sql data/uberlandia.db 'select qtd from dividas where item=3')" 0
+igual 'd) ressarcimento externo autorizado por token, separado do lote base' "$(sql data/estado_mg.db 'select sum(total) from repasses where item<>3')" 1001
 "$BIN/verificar_log" data/uberaba.db 0
 ok 'cadeia SHA-256 válida'
 cp data/uberaba.db data/adulterado.db

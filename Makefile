@@ -31,7 +31,7 @@ ifeq ($(UNAME),Linux)
   LDRPC     = -ltirpc
 endif
 
-COMMON = src/common/municipios.c src/common/id64.c src/common/servicos.c src/common/util.c
+COMMON = src/common/municipios.c src/common/id64.c src/common/servicos.c src/common/util.c src/common/periodo.c src/common/token.c
 HASH = src/common/sha256.c src/common/log_doses.c
 DB     = src/common/db_sqlite.c
 TCP    = src/common/tcp_linhas.c src/common/notificacao.c
@@ -49,7 +49,7 @@ MUN_SRC    = src/municipio/main.c src/municipio/atendimento.c src/municipio/clie
              src/municipio/ipc_servidor.c src/municipio/armazenamento_municipio_sqlite.c
 
 BINS  = bin/estado_mg bin/municipio bin/usuario bin/federacao_mock bin/origem_mock bin/verificar_log
-TESTS = bin/test_id64 bin/test_sha256 bin/test_persistencia bin/test_tcp
+TESTS = bin/test_id64 bin/test_sha256 bin/test_persistencia bin/test_tcp bin/test_regras_v2 bin/test_rpc_parcial
 
 .PHONY: all test test-id-variantes cenarios debug clean limpar-dados
 
@@ -91,9 +91,9 @@ bin/usuario: src/usuario/main.c $(COMMON) $(HEADERS)
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
 
-bin/federacao_mock: src/federacao_mock/main.c $(COMMON) $(TCP) $(HEADERS)
+bin/federacao_mock: src/federacao_mock/main.c $(COMMON) $(TCP) $(DB) $(HEADERS)
 	@mkdir -p bin
-	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^)
+	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^) $(LDSQL)
 
 bin/origem_mock: src/federacao_mock/origem_main.c $(COMMON) $(TCP) $(DB) $(HEADERS)
 	@mkdir -p bin
@@ -115,12 +115,22 @@ bin/test_persistencia: tests/test_persistencia.c src/estado/estado_logica.c src/
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^) $(LDSQL)
 
+bin/test_regras_v2: tests/test_regras_v2.c src/estado/estado_logica.c src/estado/armazenamento_estado_sqlite.c src/municipio/armazenamento_municipio_sqlite.c $(COMMON) $(DB) $(HASH) $(HEADERS)
+	@mkdir -p bin
+	$(CC) $(CFLAGS) -o $@ $(filter %.c,$^) $(LDSQL)
+
+bin/test_rpc_parcial: tests/test_rpc_parcial.c src/estado/estado_rpc.c src/estado/estado_logica.c src/estado/armazenamento_estado_sqlite.c src/estado/federacao_protocolo.c $(COMMON) $(DB) build/saude_xdr.o build/saude_svc.o $(HEADERS)
+	@mkdir -p bin
+	$(CC) $(CFLAGS) $(INC) -o $@ $(filter %.c %.o,$^) $(LDSQL) $(LDRPC)
+
 # ---------- testes ----------
 test: $(TESTS)
 	./bin/test_id64
 	./bin/test_sha256
 	./bin/test_persistencia
 	./bin/test_tcp
+	./bin/test_regras_v2
+	./bin/test_rpc_parcial
 
 test-id-variantes:
 	@mkdir -p bin build
