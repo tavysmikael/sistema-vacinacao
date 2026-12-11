@@ -1,0 +1,7 @@
+#!/bin/sh
+# Plataforma: Linux ou Unix (macOS). Usa APIs POSIX; NAO roda em Windows.
+# Compila apenas o necessário e abre a demonstração em um terminal único.
+set -eu
+cd "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+make -s all
+exec ./bin/painel "$@"

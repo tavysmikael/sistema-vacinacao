@@ -48,12 +48,17 @@ ESTADO_SRC = src/estado/main.c src/estado/estado_logica.c src/estado/estado_rpc.
 MUN_SRC    = src/municipio/main.c src/municipio/atendimento.c src/municipio/cliente_estado.c \
              src/municipio/ipc_servidor.c src/municipio/armazenamento_municipio_sqlite.c
 
-BINS  = bin/estado_mg bin/municipio bin/usuario bin/federacao_mock bin/origem_mock bin/verificar_log
+BINS  = bin/estado_mg bin/municipio bin/usuario bin/federacao_mock bin/origem_mock bin/verificar_log bin/painel
 TESTS = bin/test_id64 bin/test_sha256 bin/test_persistencia bin/test_tcp bin/test_regras_v2 bin/test_rpc_parcial
 
-.PHONY: all test test-id-variantes cenarios debug clean limpar-dados
+.PHONY: all test test-id-variantes test-painel cenarios debug clean limpar-dados
 
 all: $(BINS) $(TESTS)
+
+# ncurses é apenas a apresentação; cada serviço continua em seu próprio processo.
+bin/painel: src/painel/main.c
+	@mkdir -p bin
+	$(CC) $(CFLAGS) -o $@ $< -lncurses
 
 # ---------- RPC: rpcgen lê saude.x e gera stubs + XDR ----------
 $(RPC_GEN_H): src/rpc/saude.x
@@ -142,6 +147,9 @@ test-id-variantes:
 
 cenarios: all
 	./tests/cenarios/rodar_cenarios.sh
+
+test-painel: all
+	expect tests/test_painel.exp
 
 debug: clean
 	$(MAKE) CFLAGS="-g -O0 -fsanitize=address,undefined -fno-omit-frame-pointer" \
