@@ -1,11 +1,11 @@
 <!-- Plataforma: Linux ou Unix (macOS). Usa APIs POSIX; NAO roda em Windows. -->
 # Sistema municipalizado de vacinação e consultas
 
-Trabalho final de **Sistemas Distribuídos CMP1896, PUC Goiás**, implementado em C para Linux e macOS. A simulação usa a organização do SUS como analogia: o federal envia lotes ao estado de Minas Gerais, que coordena dez municípios independentes. Cada município mantém estoque, cache e histórico próprios; atende também pessoas de outras localidades e sincroniza seus registros com o estado.
+Trabalho final de **Sistemas Distribuídos**, implementado em C para Linux e macOS. A simulação usa a organização do SUS como analogia: o federal envia lotes ao estado de Minas Gerais, que coordena dez municípios independentes. Cada município mantém estoque, cache e histórico próprios; atende também pessoas de outras localidades e sincroniza seus registros com o estado.
 
 O federal real é responsabilidade do professor. Este repositório fornece simuladores para testar o estado, sem integração com sistemas reais de saúde. Grafos, rotas, distâncias e interface gráfica não fazem parte da implementação.
 
-O [artigo técnico em Word](docs/artigo_tecnico.docx) contém revisão, arquitetura, análise, premissas, resultados e referências verificadas. Autores, matrículas e nome do professor estão destacados para preenchimento.
+O [artigo técnico em Word](docs/artigo_tecnico.docx) contém revisão, arquitetura, análise, premissas, resultados e referências verificadas. 
 
 ## Comece por aqui — um único terminal
 
@@ -335,25 +335,8 @@ docker run --rm saude-mg-test
 
 O build compila e executa unidades; o contêiner executa os cenários. Para preservar os bancos Linux, execute sem `--rm` e use `docker cp` antes de remover o contêiner. `make debug` habilita sanitizadores para investigações adicionais; os resultados acima são da configuração padrão desta adaptação.
 
-## 11 Artigo técnico
 
-[docs/artigo_tecnico.docx](docs/artigo_tecnico.docx) contém capa, resumo, abstract, seções numeradas, diagrama, tabela dos oito cenários, discussão de custos e limitações e referências verificadas. Capa e metadados têm campos a preencher para autores, matrículas e professor. O gerador está em [docs/gerar_artigo.py](docs/gerar_artigo.py).
-
-Para regenerar após testes:
-
-```sh
-mkdir -p build
-make test > build/unidades-v2.out 2>&1
-make cenarios > build/integracao-v2.out 2>&1
-docker build -f Dockerfile.test -t saude-mg-test .
-docker run --rm saude-mg-test > build/linux-v2-cenarios.out 2>&1
-docker build -f Dockerfile.docs -t saude-mg-docs .
-docker run --rm -v "$PWD:/work" saude-mg-docs /opt/artifact-venv/bin/python /work/docs/gerar_artigo.py
-```
-
-O gerador recusa evidências incompletas ou com falhas. A entrega foi renderizada com LibreOffice e suas páginas foram inspecionadas visualmente. Imagens e PDF de conferência são intermediários de revisão e não fazem parte da entrega solicitada.
-
-## 12 Premissas e limitações
+## 11 Premissas e limitações
 
 - ONC/Sun RPC foi adotado para o trecho municipal ainda marcado como interpretação; o contrato federal permanece provisório e precisa ser comparado com o professor.
 - O ID padrão é 5/13/46; alternativas e códigos acadêmicos de UF devem ser iguais em todos os processos.
