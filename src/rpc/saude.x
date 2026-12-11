@@ -84,6 +84,8 @@ struct evento_rpc {
     int mun_origem;           /* município de cadastro do usuário */
     int item;
     string chave<RPC_MAX_CHAVE>;  /* "" se atendimento local */
+    int periodo;
+    int emergencia;
     hyper quando;             /* time_t */
 };
 
@@ -97,6 +99,7 @@ struct lote_sync {
 struct resp_sync {
     int status;
     int periodo;
+    hyper inicio_periodo;
     int repasses[RPC_NUM_ITENS]; /* direitos acumulados; reenvio não repõe duas vezes */
     int confirmados<RPC_MAX_EVENTOS>;   /* seq dos eventos gravados no Estado */
 };

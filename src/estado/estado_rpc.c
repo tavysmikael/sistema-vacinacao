@@ -112,6 +112,7 @@ resp_sync *sincronizar_1_svc(lote_sync *argp, struct svc_req *req)
 
     res.status = ST_OK;
     res.periodo = arm_meta_ler_int("periodo",1);
+    res.inicio_periodo=arm_meta_ler_int("inicio_periodo",0);
     for(int j=0;j<RPC_NUM_ITENS;j++) res.repasses[j]=0;
     if(!municipio_valido(argp->municipio)) {
         res.status=ST_INVALIDO;res.confirmados.confirmados_len=0;res.confirmados.confirmados_val=confirmados;
@@ -120,7 +121,7 @@ resp_sync *sincronizar_1_svc(lote_sync *argp, struct svc_req *req)
     long long soma=0; /* evita overflow mesmo ao receber inteiros de estoque inválidos */
     for(int j=0;j<RPC_NUM_ITENS;j++) {
         int cota=item_eh_vacina(j)?VACINAS_POR_MUNICIPIO:CONSULTAS_POR_PERIODO;
-        if(argp->estoque[j]<0 || argp->estoque[j]>cota) res.status=ST_INVALIDO;
+        if(argp->estoque[j]<0 || (!(j==ITEM_CONSULTA && CONSULTAS_ACUMULAM) && argp->estoque[j]>cota)) res.status=ST_INVALIDO;
         if(item_eh_vacina(j)) soma+=argp->estoque[j];
     }
     if(soma>VACINAS_POR_MUNICIPIO || res.status!=ST_OK) {
@@ -139,6 +140,7 @@ resp_sync *sincronizar_1_svc(lote_sync *argp, struct svc_req *req)
         a.uf_usuario = e->uf_usuario;
         a.mun_origem = e->mun_origem;
         a.item = e->item;
+        a.periodo=e->periodo;a.emergencia=e->emergencia;
         snprintf(a.chave, sizeof a.chave, "%s", e->chave ? e->chave : "");
         a.quando = (long long)e->quando;
 

@@ -66,7 +66,7 @@ static int origem_do_usuario(const UsuarioCache *u)
 }
 
 /* Consome estoque + grava evento + tenta sincronizar na hora. */
-static int registrar(const UsuarioCache *u, int item, const char *chave, int mun_origem, RespostaIpc *r)
+static int registrar(const UsuarioCache *u, int item, const char *chave, int mun_origem, int emergencia, RespostaIpc *r)
 {
     EventoLocal ev;
     memset(&ev, 0, sizeof ev);
@@ -74,6 +74,7 @@ static int registrar(const UsuarioCache *u, int item, const char *chave, int mun
     ev.uf_usuario = u->uf;
     ev.mun_origem = mun_origem;
     ev.item = item;
+    ev.emergencia = emergencia;
     snprintf(ev.chave, sizeof ev.chave, "%s", chave);
     ev.quando = (long long)time(NULL);
 
@@ -122,7 +123,7 @@ static void atender(const PedidoIpc *p, RespostaIpc *r)
     if (!item_valido(p->item)) { responder(r, IPC_ERRO, "Serviço inválido."); return; }
     if (!identificar(p->usuario_id, &u, r)) return;
 
-    int rc = registrar(&u, p->item, "", origem_do_usuario(&u), r);
+    int rc = registrar(&u, p->item, "", origem_do_usuario(&u), 0, r);
     if (rc == 1) encaminhar(&u, p->item, r);              /* sem estoque local */
     else if (rc < 0) responder(r, IPC_ERRO, "Erro no banco local.");
 }
@@ -142,7 +143,7 @@ static void atender_com_autorizacao(const PedidoIpc *p, RespostaIpc *r)
     if (st != ST_OK) { responder(r, IPC_ERRO, "Autorização recusada: %s", msg); return; }
     if (!identificar(p->usuario_id, &u, r)) return;
 
-    int rc = registrar(&u, p->item, p->chave, origem_do_usuario(&u), r);
+    int rc = registrar(&u, p->item, p->chave, origem_do_usuario(&u), 0, r);
     if (rc == 1)
         responder(r, IPC_ERRO, "O estoque de %s acabou aqui depois da autorização. Peça novo encaminhamento.",
                   item_nome(p->item));
@@ -196,6 +197,21 @@ void atendimento_processar(const PedidoIpc *p, RespostaIpc *r)
     memset(r, 0, sizeof *r);
     r->destino = -1;
     switch (p->operacao) {
+    case OP_EMERGENCIA: {
+        if(!EMERGENCIA_HABILITADA || !item_valido(p->item) || id_estado(p->usuario_id)<1 || id_estado(p->usuario_id)>NUM_UFS || !id_mun(p->usuario_id) || !id_pessoa(p->usuario_id)) {
+            responder(r,IPC_ERRO,"Emergência desabilitada ou identificação inválida.");break;
+        }
+        UsuarioCache u;memset(&u,0,sizeof u);
+        /* Uma emergência não depende de prova de cadastro disponível na rede.
+         * O registro provisório não cria cadastro oficial no estado. */
+        u.id=p->usuario_id;u.uf=(int)id_estado(u.id);
+        u.municipio=u.uf==UF_MG?municipio_de_codigo((int)id_mun(u.id)):(int)id_mun(u.id);
+        if(u.uf==UF_MG && !municipio_valido(u.municipio)) { responder(r,IPC_ERRO,"Município de origem inválido.");break; }
+        snprintf(u.nome,sizeof u.nome,"Emergência identificação provisória");
+        if(registrar(&u,p->item,"",origem_do_usuario(&u),1,r)) responder(r,IPC_ERRO,"Falha ao registrar emergência.");
+        else { size_t n=strlen(r->texto);snprintf(r->texto+n,sizeof r->texto-n,"\nEMERGENCIAL: eventual falta gera dívida persistente."); }
+        break;
+    }
     case OP_ATENDER:             atender(p, r); break;
     case OP_ATENDER_AUTORIZACAO: atender_com_autorizacao(p, r); break;
     case OP_MEUS_DADOS:          meus_dados(p, r); break;

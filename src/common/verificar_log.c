@@ -11,7 +11,7 @@ int main(int argc,char **argv)
     if(sscanf(argv[2],"%d%c",&mun,&extra)!=1 || mun<0 || mun>9) return 2;
     sqlite3 *db=NULL;sqlite3_stmt *st=NULL;
     if(sqlite3_open_v2(argv[1],&db,SQLITE_OPEN_READONLY,NULL)!=SQLITE_OK) { sqlite3_close(db);return 2; }
-    const char *sql="SELECT uid,seq,usuario_id,uf_usuario,mun_origem,item,chave,quando,anterior,hash FROM eventos ORDER BY seq";
+    const char *sql="SELECT uid,seq,usuario_id,uf_usuario,mun_origem,item,chave,quando,anterior,hash,periodo,emergencia FROM eventos ORDER BY seq";
     if(sqlite3_prepare_v2(db,sql,-1,&st,NULL)!=SQLITE_OK) { sqlite3_close(db);return 2; }
     char anterior[65]="",hash[65];int n=0,rc,ok=1,ultima=0;
     while((rc=sqlite3_step(st))==SQLITE_ROW) {
@@ -20,7 +20,7 @@ int main(int argc,char **argv)
         int seq=sqlite3_column_int(st,1);
         if(!uid||!chave||!prev||!gravado||seq!=ultima+1||strcmp(prev,anterior)||
             dose_hash(anterior,uid,mun,seq,(uint64_t)sqlite3_column_int64(st,2),sqlite3_column_int(st,3),
-                      sqlite3_column_int(st,4),sqlite3_column_int(st,5),chave,sqlite3_column_int64(st,7),hash)||strcmp(hash,gravado)) {
+                      sqlite3_column_int(st,4),sqlite3_column_int(st,5),chave,sqlite3_column_int64(st,7),sqlite3_column_int(st,10),sqlite3_column_int(st,11),hash)||strcmp(hash,gravado)) {
             fprintf(stderr,"INTEGRIDADE FALHOU no evento #%d\n",seq);ok=0;break;
         }
         snprintf(anterior,sizeof anterior,"%s",hash);ultima=seq;n++;

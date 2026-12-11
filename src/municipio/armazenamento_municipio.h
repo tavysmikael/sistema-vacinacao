@@ -32,6 +32,8 @@ typedef struct {
     int uf_usuario;
     int mun_origem;
     int item;
+    int periodo;
+    int emergencia;
     char chave[24];       /* autorização de encaminhamento ("" se local) */
     long long quando;
     char status[24];
@@ -46,7 +48,9 @@ void armm_fechar(void);
 int armm_estoque_ler(int estoque[NUM_ITENS]);
 /* Aplica direitos acumulados recebidos do estado, limitado à cota do período.
  * Persiste quanto já foi recebido, tornando o reenvio idempotente; 0/-1. */
-int armm_receber_repasses(int periodo, const int total[NUM_ITENS]);
+int armm_receber_repasses(int periodo, long long inicio, const int total[NUM_ITENS]);
+/* Avança ciclo local inclusive offline; expira consultas conforme política; 0/-1. */
+int armm_atualizar_periodo(void);
 
 /* Consome 1 unidade do item E grava o evento, numa transação.
  * 0 = atendido (ev->seq preenchido), 1 = sem estoque, -1 = erro. */

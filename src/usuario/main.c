@@ -113,6 +113,7 @@ static void mostrar_menu(void)
            "6 - Cadastrar-me\n"
            "7 - Ver estoque do município\n"
            "8 - Mudar de município (viajar)\n"
+           "9 - Atendimento emergencial\n"
            "0 - Sair\n> ");
     fflush(stdout);
 }
@@ -148,6 +149,12 @@ int main(int argc, char **argv)
         p.usuario_id = g_id;
 
         switch (op) {
+        case 9: {
+            int item;
+            if(!precisa_id()) break;
+            if(!ler_int("Emergência: 0=Influenza 1=Febre Amarela 2=COVID19 3=Consulta\n> ",&item) || !item_valido(item)) break;
+            p.operacao=OP_EMERGENCIA;p.item=item;enviar(&p,&r);break;
+        }
         case 1:
             printf("ID (decimal ou UF.MUN.PESSOA, ex.: 13.1.1): ");
             fflush(stdout);

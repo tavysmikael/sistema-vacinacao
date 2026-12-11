@@ -213,6 +213,7 @@ int main(int argc, char **argv)
 
     time_t proxima_sync=time(NULL)+INTERVALO_SYNC_SEG;
     while (!g_sair) {
+        if(armm_atualizar_periodo()) { fprintf(stderr,"Erro ao renovar recursos locais\n");break; }
         if(time(NULL)>=proxima_sync) {
             int antes=ce_online();
             if(!ce_queda_simulada()) ce_sincronizar();

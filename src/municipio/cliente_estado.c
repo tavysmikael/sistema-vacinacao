@@ -177,6 +177,7 @@ int ce_sincronizar(void)
         evs[i].uf_usuario = pend[i].uf_usuario;
         evs[i].mun_origem = pend[i].mun_origem;
         evs[i].item = pend[i].item;
+        evs[i].periodo=pend[i].periodo;evs[i].emergencia=pend[i].emergencia;
         evs[i].chave = pend[i].chave;
         evs[i].quando = pend[i].quando;
     }
@@ -187,13 +188,14 @@ int ce_sincronizar(void)
     resp_sync *r;
     CHAMAR(r, sincronizar_1(&lote, c_));
 
-    if(r->status!=ST_OK) { liberar_resp_sync(r);return CE_OFFLINE; }
-    if(armm_receber_repasses(r->periodo,r->repasses)) { liberar_resp_sync(r);return CE_OFFLINE; }
+    if(r->status==ST_INVALIDO) { liberar_resp_sync(r);return CE_OFFLINE; }
 
     /* 4. marcar como sincronizados só os confirmados */
     int confirmados = (int)r->confirmados.confirmados_len;
-    for (int i = 0; i < confirmados; i++) armm_evento_marcar_sincronizado(r->confirmados.confirmados_val[i]);
+    int falha=0;
+    for (int i = 0; i < confirmados; i++) if(armm_evento_marcar_sincronizado(r->confirmados.confirmados_val[i])) falha=1;
+    if(armm_receber_repasses(r->periodo,r->inicio_periodo,r->repasses)) falha=1;
     liberar_resp_sync(r);
     if (confirmados > 0) log_msg("SINCRONIZAÇÃO: %d evento(s) enviados e confirmados pelo Estado", confirmados);
-    return confirmados;
+    return falha?CE_OFFLINE:confirmados;
 }

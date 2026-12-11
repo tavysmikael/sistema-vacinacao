@@ -34,6 +34,8 @@ typedef struct {
     int uf_usuario;
     int mun_origem;           /* município de cadastro do usuário */
     int item;
+    int periodo;
+    int emergencia;
     char chave[ARM_MAX_CHAVE];
     long long quando;
 } AtendimentoReg;
@@ -44,6 +46,7 @@ typedef enum { PEND_MUNICIPAL = 1, PEND_INTERESTADUAL = 2 } TipoPendencia;
 typedef struct {
     long long id;
     int tipo;
+    char token[33];
     uint64_t usuario_id;
     int uf_usuario;
     int mun_origem;           /* MUNICIPAL: índice; INTERESTADUAL: código do município no ID */
@@ -127,7 +130,9 @@ int arm_meta_gravar_int(const char *chave, int valor);
 
 /* Distribui lote federal por período, deduplicado pelo período; 1 novo, 0 reenvio, -1 erro.
  * Ajustes assinados são aplicados ao próximo lote, por município e item. */
-int arm_repasse_distribuir(int periodo, int doses);
+int arm_repasse_distribuir(int periodo, int doses, int consultas);
+/* Aplica ACK de token externo uma vez e agenda ressarcimento; 0/-1. */
+int arm_pendencia_confirmar(long long id);
 /* Acumula compensação: origem perde uma unidade futura, prestador recebe uma. */
 int arm_repasse_compensar(int origem, int destino, int item);
 /* Obtém direitos acumulados de repasse; 0 sucesso, -1 erro. */

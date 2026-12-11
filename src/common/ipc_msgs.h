@@ -26,7 +26,8 @@ typedef enum {
     OP_ATENDER_AUTORIZACAO = 2,  /* chegar com chave de encaminhamento */
     OP_MEUS_DADOS = 3,           /* consultar cadastro */
     OP_CADASTRAR = 4,            /* pedir cadastro (Estado gera o ID) */
-    OP_ESTOQUE = 5               /* ver estoque do município */
+    OP_ESTOQUE = 5,              /* ver estoque do município */
+    OP_EMERGENCIA = 6            /* registra atendimento e dívida se saldo insuficiente */
 } OperacaoIpc;
 
 typedef enum {
