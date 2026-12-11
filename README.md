@@ -5,7 +5,7 @@ Trabalho final de **Sistemas Distribuídos**, implementado em C para Linux e mac
 
 O federal real é responsabilidade do professor. Este repositório fornece simuladores para testar o estado, sem integração com sistemas reais de saúde. Grafos, rotas, distâncias e interface gráfica não fazem parte da implementação.
 
-O [artigo técnico em Word](docs/artigo_tecnico.docx) contém revisão, arquitetura, análise, premissas, resultados e referências verificadas. 
+O artigotécnico contém revisão, arquitetura, análise, premissas, resultados e referências verificadas. 
 
 ## Comece por aqui — um único terminal
 
