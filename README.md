@@ -3,9 +3,7 @@
 
 Trabalho final de **Sistemas Distribuídos**, implementado em C para Linux e macOS. A simulação usa a organização do SUS como analogia: o federal envia lotes ao estado de Minas Gerais, que coordena dez municípios independentes. Cada município mantém estoque, cache e histórico próprios; atende também pessoas de outras localidades e sincroniza seus registros com o estado.
 
-O federal real é responsabilidade do professor. Este repositório fornece simuladores para testar o estado, sem integração com sistemas reais de saúde. Grafos, rotas, distâncias e interface gráfica não fazem parte da implementação.
-
-O artigotécnico contém revisão, arquitetura, análise, premissas, resultados e referências verificadas. 
+Este repositório fornece simuladores para testar o Federal, Estado e Município, sem integração com sistemas reais de saúde. 
 
 ## Comece por aqui — um único terminal
 
