@@ -101,3 +101,22 @@ CONSULTAS_ACUMULAM=1 — 21 testes de regras, 0 falhas (antes da adição da reg
 EMERGENCIA_HABILITADA=0 — 19 testes de regras, 0 falhas (cenários de emergência habilitada são omitidos).
 NOTIFICACAO_VIA_FEDERAL=0 — 34 verificações de integração, 0 falhas, origem na porta 9200.
 Os caminhos temporários indicados pertencem às execuções; contêineres --rm não preservam seus bancos após sair.
+
+Interface unificada — macOS e Linux Debian 12 via Docker:
+Comando: make test-painel
+O teste usa Expect e um pseudoterminal; verifica efeitos nos bancos SQLite isolados.
+Saída real, igual nas duas plataformas:
+OK: select count(*) from lotes = 1
+OK: select quantidade from estoque where item=0 = 25
+OK: select quantidade from estoque where item=0 = 24
+OK: select count(*) from atendimentos = 1
+OK: select count(*) from eventos where status='PENDENTE_SINCRONIZACAO' = 1
+OK: select count(*) from atendimentos = 2
+OK: select count(*) from atendimentos = 2
+OK: testes de integração executados dentro do painel
+OK: select count(*) from lotes = 1
+Painel: 9 verificações passaram; navegação, atendimento, offline, sincronização e reabertura.
+
+O menu executou make test e make cenarios: 82 verificações unitárias e 34 de integração.
+Compilação do painel com Clang no macOS e GCC no Linux sem warnings no código próprio.
+Encerramento e reabertura testados nas mesmas portas, sem duplicar o lote.

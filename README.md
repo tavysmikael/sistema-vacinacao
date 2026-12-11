@@ -7,6 +7,50 @@ O federal real é responsabilidade do professor. Este repositório fornece simul
 
 O [artigo técnico em Word](docs/artigo_tecnico.docx) contém revisão, arquitetura, análise, premissas, resultados e referências verificadas. Autores, matrículas e nome do professor estão destacados para preenchimento.
 
+## Comece por aqui — um único terminal
+
+No macOS, abra o Terminal e execute:
+
+```sh
+cd /Users/tavysmikael/Projects/sd_saude_mg
+./iniciar
+```
+
+Em outro computador, entre na pasta onde clonou o projeto. O comando compila o necessário e abre um painel em C com ncurses. Ele inicia o federal, a origem externa, o estado, os dez municípios e um usuário de demonstração, cada um em seu próprio processo. Ao receber a identificação do estado, solicita automaticamente o primeiro lote. Aguarde cerca de cinco segundos para os municípios sincronizarem.
+
+| Tecla | Aba ou ação |
+|---|---|
+| F1 | Início: resumo e escolha do município com as setas |
+| F2 | Usuário: vacina, consulta, cadastro, viagem e emergência |
+| F3 | Município selecionado: estoque, atendimento e pendências |
+| F4 | Estado: cadastro, estoques, balanço e notificações |
+| F5 | Federal: lotes, fechamento de período e pendências |
+| F6 | Ajuda com roteiro de demonstração |
+| F7 | Solicitar o lote do período atual |
+| F8 | Alternar conexão simulada do município selecionado |
+| F9 | Sincronizar o município selecionado |
+| Tab | Percorrer todas as abas, incluindo origem externa e testes |
+| PgUp / PgDn | Percorrer o histórico da aba |
+| F10 / Ctrl+Q / Ctrl+C | Encerrar o painel e seus serviços, preservando os bancos |
+
+No Mac, pode ser necessário segurar **Fn** para usar F1–F10. No início também é possível escolher as abas digitando `1` a `6`, sem Enter. Dentro de uma aba, digite **uma resposta por vez e Enter**, conforme o menu exibido. A opção `0` do menu de um serviço encerra aquele processo; F10 encerra toda a demonstração.
+
+**Demonstração rápida:** pressione F2, digite `7` e Enter para ver estoque; depois `2` e Enter e `0` e Enter para aplicar influenza. Para consulta, digite `3` e Enter. Para encaminhamento, peça vacina `2`, tipo `1`, e depois escolha `4` para apresentar a autorização em Frutal. O usuário inicial é `13.1.1`, em Uberaba.
+
+**Offline:** no usuário, consulte o cadastro com `5`; pressione F8, volte ao usuário com F2 e solicite um serviço com saldo. Pressione F8 novamente e depois F9 para sincronizar. F8/F9 atuam sobre o município selecionado no início; essa seleção é independente do município para o qual o usuário viajou.
+
+**Testes:** pressione F1 e depois `6` para executar unidades e cenários em uma aba do próprio painel. Os cenários usam bancos temporários e portas de teste; não apagam os dados da demonstração. É necessário o comando `sqlite3` instalado. Não execute duas suítes de cenários simultaneamente nas mesmas portas.
+
+O terminal precisa ter pelo menos 76 colunas e 22 linhas. O painel mostra saída recente de cada serviço, com até 400 linhas de histórico por aba. As portas podem ser alteradas:
+
+```sh
+./iniciar --rpc 17100 --fed 19000 --origem 19200
+```
+
+O teste `make test-painel` passou no macOS e no Linux (Debian 12 em Docker): nove verificações da interface, incluindo atendimento real, operação offline, sincronização idempotente, execução dos cenários pelo menu e reabertura com o lote preservado. Os testes acionados pelo painel mantêm as 82 verificações unitárias e 34 de integração existentes.
+
+Encerre execuções manuais anteriores antes de abrir o painel. Uma trava impede dois painéis nos mesmos bancos, e portas ocupadas são recusadas. Os bancos existentes são preservados; uma reabertura não concede novamente um lote já registrado. O painel é local e controla os executáveis existentes por pseudoterminais: a comunicação entre serviços continua usando TCP, RPC e FIFOs. Os comandos individuais abaixo continuam disponíveis para depuração e execução em máquinas distintas.
+
 ## 1 Arquitetura
 
 ```text
@@ -44,7 +88,7 @@ Municípios não se comunicam entre si. Cada um é um processo independente. O r
 
 ```sh
 sudo apt update
-sudo apt install build-essential rpcsvc-proto libtirpc-dev sqlite3 libsqlite3-dev
+sudo apt install build-essential rpcsvc-proto libtirpc-dev sqlite3 libsqlite3-dev libncurses-dev
 make -j2
 ```
 
@@ -59,11 +103,14 @@ make -j2
 
 As Command Line Tools fornecem compilador, Make, `rpcgen`, RPC nativo e SDK SQLite. Se precisar do cliente SQLite via Homebrew, use `brew install sqlite`. No macOS não são adicionados os flags da libtirpc.
 
+O painel usa a biblioteca ncurses nativa no macOS. No Linux, ela é fornecida por `libncurses-dev`. Para o teste automatizado da interface, instale também `expect` (`sudo apt install expect` no Debian/Ubuntu ou `brew install expect` se não estiver disponível no Mac).
+
 ```sh
 make               # executáveis em bin/; código rpcgen em build/
 make test          # unidades e regressões
 make cenarios      # processos reais e os cenários a–h
 make clean         # remove apenas bin/ e build/
+make test-painel   # teste da interface em pseudoterminal; requer expect e sqlite3
 ```
 
 Código próprio usa `-std=c11 -Wall -Wextra -Wpedantic`. Somente os fontes gerados por `rpcgen` usam `-w`. SIGPIPE é ignorado; não há `MSG_NOSIGNAL` nem `epoll`. Arquivos C e cabeçalhos começam com o comentário obrigatório de plataforma.
@@ -71,6 +118,8 @@ Código próprio usa `-std=c11 -Wall -Wextra -Wpedantic`. Somente os fontes gera
 ## 3 Execução passo a passo
 
 Use a raiz do projeto como diretório de trabalho. Execute os comandos em terminais separados. As portas devem estar entre 1025 e 65535.
+
+Esta é a alternativa manual. Para apresentação e uso cotidiano, prefira `./iniciar`, descrito no início deste documento.
 
 1. Receptor externo simulado:
 
