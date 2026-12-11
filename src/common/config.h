@@ -41,8 +41,21 @@
 #define MODO_TOTAL      1   /* 50 doses no total, divididas entre os tipos */
 #define MODO_ESTOQUE_VACINA  MODO_TOTAL
 
+#ifndef VACINAS_POR_MUNICIPIO
 #define VACINAS_POR_MUNICIPIO    50
+#endif
+#ifndef CONSULTAS_POR_PERIODO
 #define CONSULTAS_POR_PERIODO    50
+#endif
+#ifndef PERIODO_SEG
+#define PERIODO_SEG (30*24*60*60)
+#endif
+#ifndef CONSULTAS_ACUMULAM
+#define CONSULTAS_ACUMULAM 0
+#endif
+#ifndef EMERGENCIA_HABILITADA
+#define EMERGENCIA_HABILITADA 1
+#endif
 
 /* ------------------------------------------------------------------ */
 /* Rede                                                               */
