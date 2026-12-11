@@ -1,107 +1,101 @@
 <!-- Plataforma: Linux ou Unix (macOS). Usa APIs POSIX; NAO roda em Windows. -->
-# Sistema distribuído de vacinação e consultas — CMP1896
+# Sistema municipalizado de vacinação e consultas
 
-Simulação acadêmica em C inspirada no SUS: a União entrega doses ao estado de Minas Gerais, que distribui direitos de repasse a dez municípios. Cada município é um processo independente, mantém seu estoque, consulta o cadastro estadual e registra vacinas e consultas em SQLite. Quando perde contato com o estado, atende usuários previamente conhecidos e guarda eventos para sincronização posterior.
+Trabalho final de **Sistemas Distribuídos CMP1896, PUC Goiás**, implementado em C para Linux e macOS. A simulação usa a organização do SUS como analogia: o federal envia lotes ao estado de Minas Gerais, que coordena dez municípios independentes. Cada município mantém estoque, cache e histórico próprios; atende também pessoas de outras localidades e sincroniza seus registros com o estado.
 
-O federal real pertence ao professor. Os programas `federacao_mock` e `origem_mock` são simuladores para testar nosso estado. Não há grafos, distâncias nem comunicação entre municípios.
+O federal real é responsabilidade do professor. Este repositório fornece simuladores para testar o estado, sem integração com sistemas reais de saúde. Grafos, rotas, distâncias e interface gráfica não fazem parte da implementação.
 
-## Arquitetura
+O [artigo técnico em Word](docs/artigo_tecnico.docx) contém revisão, arquitetura, análise, premissas, resultados e referências verificadas. Autores, matrículas e nome do professor estão destacados para preenchimento.
+
+## 1 Arquitetura
 
 ```text
-                    FEDERAL DO PROFESSOR
-                    (fora deste projeto)
-                              |
-             substituído nos testes por TCP textual
-                              |
-                    +------------------+
-                    | federacao_mock   |
-                    +------------------+
-                       |            |
-             TCP       |            | TCP: notificação e ACK
-                       v            v
-               +--------------+  +----------------------------+
-               | estado_mg    |  | origem_mock                |
-               | cadastro    |  | estado de origem simulado  |
-               | repasses    |  | + caixa municipal SQLite   |
-               | pendências  |  +----------------------------+
-               +--------------+
-                 | | ... |                 10 conexões independentes
-                 | ONC/Sun RPC sobre TCP, XDR e porta fixa
-                 v v     v
-              +-----+ +-----+       +-----+
-              | UBA | | UDI |  ...  | PAT |  processos municipio
-              +-----+ +-----+       +-----+
-                 |       |             |
-              SQLite próprio: estoque, cache, eventos e cadeia SHA-256
-                 ^
-                 | FIFO local (IPC, mesma máquina)
-              usuario
+        FEDERAL REAL DO PROFESSOR (externo ao projeto)
+                         |
+               substituído nos testes por
+                         v
+               +--------------------+
+               | federacao_mock     |--- TCP TOKEN/ACK --->+------------------+
+               | lotes e ciência    |                     | origem_mock      |
+               | persistente SQLite |                     | estado de origem |
+               +--------------------+                     | caixa municipal  |
+                         | TCP                            | débito futuro    |
+                         v                                +------------------+
+               +--------------------+                              ^
+               | estado_mg          |---- TCP direto opcional -----|
+               | cadastro, estoque  |     com ciência do federal
+               | e compensações     |
+               +--------------------+
+                         | ONC/Sun RPC sobre TCP e XDR
+            +------------+--------------+----------------+
+            v            v              v                v
+       municipio 1  municipio 2        ...         municipio 10
+          SQLite       SQLite                         SQLite
+            ^
+            | FIFO local, somente entre usuário e seu município
+          usuario
 ```
 
-`origem_mock` representa outro estado e a entrega à caixa persistente de seu município. A caixa não é um décimo primeiro processo municipal completo; é um receptor de teste. Os dez municípios de MG são processos reais e usam exclusivamente RPC para falar com o estado.
+Municípios não se comunicam entre si. Cada um é um processo independente. O receptor externo representa um estado e a caixa persistente de seu município de origem; não é uma implementação completa de outro grupo. A porta RPC é fixa e configurável: mantém ONC RPC e `rpcgen`, dispensando portmapper/rpcbind em execução.
 
-## Dependências e compilação
+## 2 Dependências e compilação
 
-Plataformas suportadas: Linux e Unix/macOS, com C11, APIs POSIX, SQLite 3.24 ou superior e `rpcgen`. Não funciona em Windows nativo.
-
-### Linux, Debian/Ubuntu
+### Linux Debian e Ubuntu
 
 ```sh
 sudo apt update
 sudo apt install build-essential rpcsvc-proto libtirpc-dev sqlite3 libsqlite3-dev
-make
+make -j2
 ```
 
-O Makefile detecta `uname=Linux`, usa `/usr/include/tirpc` e liga `-ltirpc`. `rpcbind` pode ser instalado com `sudo apt install rpcbind`, mas **não precisa estar executando**: cliente e servidor usam uma porta fixa explicitamente configurada.
+O [Makefile](Makefile) detecta Linux com `uname`, inclui `/usr/include/tirpc` e liga `-ltirpc`. `rpcbind` pode ser instalado, mas não é necessário ao modo de porta fixa. Exige SQLite 3.24 ou superior.
 
 ### macOS
 
 ```sh
 xcode-select --install
-make
+make -j2
 ```
 
-As Command Line Tools fornecem compilador, Make, `rpcgen`, RPC nativo e SDK SQLite. Não se usa libtirpc no macOS. Se precisar do cliente SQLite pelo Homebrew:
+As Command Line Tools fornecem compilador, Make, `rpcgen`, RPC nativo e SDK SQLite. Se precisar do cliente SQLite via Homebrew, use `brew install sqlite`. No macOS não são adicionados os flags da libtirpc.
 
 ```sh
-brew install sqlite
+make               # executáveis em bin/; código rpcgen em build/
+make test          # unidades e regressões
+make cenarios      # processos reais e os cenários a–h
+make clean         # remove apenas bin/ e build/
 ```
 
-A compilação padrão habilita `-std=c11 -Wall -Wextra -Wpedantic`. Apenas arquivos realmente gerados pelo `rpcgen` são compilados com `-w`; o auxiliar RPC escrito à mão recebe todos os avisos.
+Código próprio usa `-std=c11 -Wall -Wextra -Wpedantic`. Somente os fontes gerados por `rpcgen` usam `-w`. SIGPIPE é ignorado; não há `MSG_NOSIGNAL` nem `epoll`. Arquivos C e cabeçalhos começam com o comentário obrigatório de plataforma.
 
-```sh
-make -j2          # executáveis em bin/, arquivos gerados em build/
-make clean       # remove apenas bin/ e build/
-```
+## 3 Execução passo a passo
 
-## Execução passo a passo
+Use a raiz do projeto como diretório de trabalho. Execute os comandos em terminais separados. As portas devem estar entre 1025 e 65535.
 
-Execute os comandos a partir da raiz do projeto, em terminais separados. Bancos e logs são criados em `data/`; bancos de demonstração são preenchidos com duas pessoas por município, com IDs `13.<código>.1` e `13.<código>.2`.
-
-1. Receptor do estado de origem simulado, necessário para confirmar notificações interestaduais:
+1. Receptor externo simulado:
 
    ```sh
    mkdir -p data
    ./bin/origem_mock 9200 data/origem.db
    ```
 
-2. Federal simulado, com porta de escuta e endpoint do receptor de origem:
+2. Federal simulado, informando porta própria e endpoint externo:
 
    ```sh
    ./bin/federacao_mock 9000 127.0.0.1:9200
    ```
 
-3. Estado de MG, servidor RPC municipal e cliente TCP federal:
+3. Estado:
 
    ```sh
    ./bin/estado_mg --rpc 7100 --fed 127.0.0.1:9000 --db data/estado_mg.db
    ```
 
-   Os argumentos prevalecem sobre [config/estado.conf](config/estado.conf). Sem argumentos, são usadas essas portas e esse banco.
+   Sem argumentos, usa esses padrões e [config/estado.conf](config/estado.conf). Argumentos prevalecem sobre o arquivo.
 
-4. No menu do **federal**, selecione `5` para entregar o lote do período: 500 vacinas, repartidas entre os dez municípios. O estado concede também 50 consultas por município. Repetir `5` no mesmo período não duplica o lote. Sem esse passo os estoques permanecem zerados.
+4. No menu do **federal**, selecione `5`: envia o lote do período, com **500 vacinas e 500 consultas**. Sem lote confirmado, os estoques começam zerados. Repetir a distribuição do mesmo período não duplica recursos.
 
-5. Abra um processo para cada município, em dez terminais:
+5. Inicie cada município em seu próprio terminal:
 
    ```sh
    ./bin/municipio uberaba --estado 127.0.0.1:7100
@@ -116,204 +110,212 @@ Execute os comandos a partir da raiz do projeto, em terminais separados. Bancos 
    ./bin/municipio patos_de_minas --estado 127.0.0.1:7100
    ```
 
-   O programa sincroniza periodicamente, a cada cinco segundos. Opção `6` força sincronização; `7` simula queda/volta da conexão. Um lock impede dois processos com a mesma identidade municipal no mesmo diretório de FIFOs.
-
-6. Use o cliente de uma pessoa:
+6. Abra um cliente de usuário:
 
    ```sh
    ./bin/usuario uberaba 13.1.1
    ```
 
-   Menu: `2` vacina, `3` consulta, `4` viajar com autorização, `5` consultar cadastro, `6` cadastrar informando nome e CPF base, `7` estoque. Vacinas: `0` influenza, `1` febre amarela, `2` COVID-19.
+   O cadastro estadual de demonstração contém duas pessoas fictícias por município: `13.<código>.1` e `.2`. Menu do usuário: `2` vacina, `3` consulta, `4` apresentar autorização no destino, `5` consultar dados, `6` cadastrar com CPF base, `7` consultar estoque, `8` mudar de município e `9` atendimento emergencial. Tipos: `0` influenza, `1` febre amarela, `2` COVID-19, `3` consulta.
 
-7. Para demonstrar encaminhamento, peça febre amarela em Uberaba com `13.1.2`. Sua parcela inicial não contém essa vacina: o estado indica Frutal. No cliente, selecione `4` para apresentar a autorização no destino. A pessoa viaja; os municípios não se conectam entre si.
+7. Peça febre amarela em Uberaba com `13.1.2`: o estado indica Frutal. No cliente, selecione `4` para apresentar a autorização no destino. O usuário muda de município; não ocorre conexão entre os dois municípios.
 
-8. Para demonstrar offline, consulte primeiro um usuário (`5`) para criar cache, desligue o estado ou use a opção municipal `7`, e peça uma vacina disponível. O evento fica pendente. Reinicie o estado ou desative a queda e selecione `6` no município. Não é possível cadastrar pessoa nova ou validar encaminhamento sem contato com o estado.
+8. Para testar offline, consulte um usuário primeiro para criar cache. Desligue o estado ou selecione `7` no município; solicite um serviço com estoque. O registro fica pendente. Reinicie o estado ou desative a queda e selecione `6` no município para sincronizar. A tentativa periódica ocorre a cada cinco segundos.
 
-9. No federal, `1` consulta sincronizações e envia pendências interestaduais à origem; `3` fecha o período. Depois de fechar, `5` entrega o lote seguinte com compensações. A opção estadual `7` também inicia o envio das notificações. Se a origem estiver indisponível, a pendência permanece aberta e pode ser reenviada.
+9. Para emergência sem saldo, esgote um recurso e selecione `9` no usuário. O município registra o atendimento simulado e uma dívida. Ela é quitada antes da entrega de saldo pelo próximo repasse. Emergência admite identificação provisória com ID válido, sem inventar cadastro oficial; atendimento comum offline exige cache.
 
-Todas as portas aceitas são de 1025 a 65535. Os padrões são RPC `7100`, federal `9000` e origem simulada `9200`. Os argumentos do receptor são `[porta] [banco]`. O federal recebe `[porta] [host_origem:porta]`.
+10. No federal, `1` pergunta por pendências e inicia o envio dos tokens externos; `3` fecha manualmente o período para demonstração; `5` entrega o próximo lote. O período também avança automaticamente após 30 dias. O simulador acompanha o período informado pelo estado, inclusive após reconexão. A opção estadual `7` inicia o envio de notificações.
 
-O usuário e seu município devem compartilhar a máquina e o diretório de FIFOs; os municípios e o estado podem usar hosts distintos. Para isolar execuções locais, defina o mesmo `SAUDE_FIFO_DIR` em todos os clientes e municípios envolvidos, com caminho curto o bastante para o limite de 96 bytes das mensagens IPC.
+O usuário e seu município devem compartilhar a máquina. Municípios e estado podem usar hosts distintos. Para execuções locais isoladas, configure o mesmo `SAUDE_FIFO_DIR` nos clientes e municípios; o caminho completo da FIFO deve caber no campo de 96 bytes. O lock municipal vale dentro desse espaço de FIFOs.
 
-## Exemplo com saída real
+## 4 Recursos e renovação mensal
 
-Trecho de uma execução dos cenários no macOS, com dez processos municipais e portas de teste:
+Cada município possui uma parcela regular padrão de 50 vacinas, somando os tipos, e 50 consultas. As parcelas são constantes configuráveis em [config.h](src/common/config.h). O lote deve conter a soma das parcelas de todos os municípios. Consultas são recursos virtuais recebidos no lote, não doses criadas localmente pelo estado.
 
-```text
-Subindo federal, estado, origem simulada e 10 municípios...
-OK: 10 processos municipais vivos, cada um recebeu 50 vacinas e 50 consultas
-OK: lote repetido não duplica distribuição = 500
-OK: a) atendimento na origem
-OK: a) estoque 25 -> 24 = 24
-OK: b) indicação estadual sem grafos
-OK: b) atendimento no destino
-OK: b) pendência municipal = 1
-OK: c) pessoa de outro estado
-OK: c) estado e município de origem notificados
-OK: d) atende com estado desligado
-OK: d) evento retido localmente = 1
-OK: d) só um evento acrescentado = 4
-OK: d) reenvio não duplica doses = 4
-OK: e) exatamente 50 vacinas = 50
-OK: e) exatamente 50 consultas = 50
-OK: e) estoque zerado, nunca negativo = 0
-OK: e) repasse repetido não libera cota adicional = 100
-OK: f) compensação aparece no balanço
-OK: f) origem recebe 24 doses influenza, acumulando 49 = 49
-OK: f) prestador recebe 11, acumulando 21 = 21
-INTEGRIDADE OK: 3 eventos; âncora f030dc1d9c153fe2571716ed79dda7608c5f9184ff3986fac854a5f643d81b00
-OK: cadeia SHA-256 válida
-OK: trigger impede alteração
-OK: verificador detecta adulteração
-RESULTADO: 23 verificações, 0 falhas
-```
+O padrão de 50 é o modo fixo acadêmico solicitado. Não se usam critérios políticos ou discriminatórios. Não foram inventados dados populacionais reais; distribuição per capita, com dados demográficos validados, permanece extensão opcional. A divisão entre tipos de vacina é uma tabela de demonstração: febre amarela está disponível inicialmente em Frutal, Patrocínio e Patos de Minas.
 
-Os UIDs, horários, caminhos temporários e hashes finais mudam a cada execução. O teste preserva seus bancos e saídas e informa o diretório ao terminar. Mensagens `falha injetada` e `UNIQUE constraint failed` nos testes unitários são erros provocados intencionalmente, cuja recuperação é verificada.
+O ciclo padrão dura **30 dias**. O município expira a sobra de consultas mesmo offline; novas consultas dependem do lote seguinte. O estado avança o contador de período pelo relógio, e o federal simulado entrega o lote quando o operador seleciona `5`. O fechamento manual permite a demonstração sem aguardar um mês. As verificações do relógio ocorrem nos ciclos dos laços de eventos, não por agendamento de tempo real estrito.
 
-## ID de 64 bits e CPF base
+Políticas configuráveis:
 
-Padrão, do bit mais alto para o mais baixo:
+| Configuração | Padrão | Significado |
+|---|---:|---|
+| `VACINAS_POR_MUNICIPIO` | 50 | Parcela e limite regular de vacinas por período |
+| `CONSULTAS_POR_PERIODO` | 50 | Parcela e limite regular de consultas; pode mudar para 100 |
+| `PERIODO_SEG` | 2592000 | Duração do ciclo de 30 dias |
+| `CONSULTAS_ACUMULAM` | 0 | Zero expira sobra; um mantém saldo virtual e direitos |
+| `EMERGENCIA_HABILITADA` | 1 | Permite registrar emergência, inclusive sem saldo |
+| `NOTIFICACAO_VIA_FEDERAL` | 1 | Retransmissão federal; zero entrega direta com ciência federal |
 
-```text
-63        59 58                  46 45                           0
-+-----------+----------------------+-----------------------------+
-| estado: 5 | município: 13         | pessoa: 46                  |
-+-----------+----------------------+-----------------------------+
-```
-
-[config.h](src/common/config.h) define `ESTADO_BITS`, `MUNICIPIO_BITS` e `ID_ORDEM`; os bits restantes pertencem à pessoa. `ID_ORDEM=0` usa estado/município/pessoa, enquanto `ID_ORDEM=1` usa pessoa/município/estado. Todos os processos precisam usar a mesma configuração; alterar o formato exige reiniciar a demonstração com bancos compatíveis.
-
-[make_id, id_estado e id_mun](src/common/id64.h) montam e extraem os campos; `id_gerar` e `id_municipio` preservam os nomes do código original. Zero em qualquer campo é inválido. A representação decimal e `UF.MUN.PESSOA` são aceitas; sinais, overflow e texto excedente são rejeitados. A tabela acadêmica de UFs usa 1..27, por ordem alfabética do nome: MG=13, SP=25. **Não são códigos IBGE**, que não cabem todos em cinco bits.
-
-A pessoa recebe sequência estadual por município, independente do CPF. O CPF base é `uint32_t`, com faixa de 0 a 999999999 e unicidade no cadastro estadual. Não armazena os dois verificadores e não pretende validar um CPF completo. Se for exibido em outro cliente, use nove posições com zeros à esquerda. IDs com o bit de sinal ativo são armazenados no INTEGER SQLite por conversão de 64 bits e recuperados como `uint64_t` nas plataformas testadas.
+Exemplo para adotar 100 consultas:
 
 ```sh
-make test-id-variantes   # 13 e 16 bits municipais, nas duas ordens
+make clean
+make CFLAGS='-g -O0 -DCONSULTAS_POR_PERIODO=100'
 ```
 
-## Persistência, offline e idempotência
+O federal passa a enviar 1000 consultas para dez municípios. Os cenários de integração fornecidos verificam a configuração padrão 50/50. Para testar rapidamente relógio, pode-se definir `SAUDE_PERIODO_SEG`; `SAUDE_AGORA` fixa a época POSIX exclusivamente para testes determinísticos. As unidades usam essas opções para simular passagem de tempo; não foi necessário aguardar 30 dias reais. Todos os processos devem compartilhar duração e políticas compatíveis.
 
-O município grava baixa de estoque, UID e evento com seu hash na mesma transação `BEGIN IMMEDIATE`. Cada evento recebe 128 bits aleatórios do SQLite, representados por 32 caracteres hexadecimais. Sua identidade não depende de a sequência local reiniciar; colisões aleatórias são extremamente improváveis, sem garantia matemática de impossibilidade.
+O limite de 50 aplica-se ao atendimento **regular**. Emergências podem excedê-lo; ficam explicitamente marcadas e não tornam o estoque negativo. A dívida é contábil, não criação física de uma dose. O estoque comum de vacinas continua limitado; créditos que não cabem permanecem como direitos de repasse ainda não retirados.
 
-O estado deduplica pelo UID e compara os campos de um reenvio. Conteúdo diferente com o mesmo UID é recusado. Atendimento, consumo de autorização, pendência e ajuste de repasse são confirmados juntos; uma falha reverte tudo. O ACK municipal só é enviado depois do commit. Perder um ACK gera reenvio seguro. O status de sincronização é mutável; os dados do atendimento são protegidos por triggers.
-
-O lote RPC contém até 32 eventos. Uma fila maior é drenada em ciclos sucessivos. O estado conhece a última contagem informada e o instante de sincronização: `PENDENCIAS?` responde `SYNC <município> RECENTE|DESCONHECIDO <última_contagem>`. Uma partição de rede impede saber a quantidade exata criada offline; observação recente também não garante que nada foi criado logo depois. `-1` significa nenhuma contagem conhecida.
-
-O repasse usa totais acumulados por município/item, e o município persiste quanto recebeu. Repetir uma resposta não cria doses. A entrega respeita tanto capacidade de estoque quanto o teto de 50 atendimentos de cada categoria no período. Créditos que não cabem ficam no estado para ciclos posteriores. Consultas usam cota separada.
-
-## Compensação e protocolo federal provisório
-
-O período é um mês lógico, fechado explicitamente pelo menu, sem dependência de calendário real. O padrão é um lote federal de 500 vacinas por período, distribuído por uma tabela de demonstração. Cada município tem limite de 50 vacinas somando os tipos e 50 consultas por período. Frutal, Patrocínio e Patos de Minas recebem febre amarela para permitir demonstrar encaminhamento.
-
-Atendimento fora da origem cria ajuste de -1 para a origem e +1 para quem prestou, aplicado ao próximo lote. Se a parcela da origem não contém aquela vacina, o desconto sai do primeiro tipo que ela recebe; o prestador recebe crédito no tipo aplicado. Assim, uma febre amarela de morador de Uberaba atendido em Frutal resulta em 24, em vez de 25, influenzas no próximo repasse de Uberaba e 11, em vez de 10, febres amarelas para Frutal. Créditos acima da capacidade municipal permanecem como direitos ainda não entregues. Débitos maiores que uma parcela são carregados.
-
-O lote é idempotente pelo período. Fechar repetidamente o último período pelo protocolo não avança novamente o mês. Autorizações não expiram no fechamento, para não rejeitar um evento aplicado antes de uma partição e recebido depois. O banco municipal impede usar a mesma autorização duas vezes.
-
-O protocolo está isolado em [federacao_protocolo.c](src/estado/federacao_protocolo.c):
+## 5 Identificador e CPF
 
 ```text
-Estado -> federal: OLA MG 13
+bits 63..59         bits 58..46           bits 45..0
++-----------------+---------------------+---------------------------+
+| estado 5 bits   | município 13 bits   | pessoa 46 bits            |
++-----------------+---------------------+---------------------------+
+```
+
+[make_id, id_estado, id_mun e id_pessoa](src/common/id64.h) montam e extraem os campos. Mantêm-se também os nomes anteriores `id_gerar` e `id_municipio`. `ID_ORDEM=0` usa estado/município/pessoa; `ID_ORDEM=1` usa pessoa/município/estado. Larguras e ordem são constantes. São testadas bordas, inclusive estado 31, município 8191, pessoa máxima e ausência de sobreposição. A interpretação de código de UF usa 1..27, por ordem alfabética do nome: MG=13 e SP=25; não se trata da codificação IBGE. Campos zero são inválidos.
+
+Os clientes aceitam o inteiro decimal ou `UF.MUN.PESSOA`. O CPF base é `uint32_t` entre 0 e 999999999, único no cadastro estadual e separado da sequência pessoal. São os nove dígitos anteriores aos verificadores; não é um CPF completo validado. Zeros iniciais são recuperados por formatação de nove posições. Os dados de demonstração são fictícios.
+
+## 6 Compensação sem criar recursos
+
+Atendimento local reduz o estoque e gera um evento. Atendimento externo reduz o estoque de quem atende e cria pendência no estado. Municípios da mesma UF são compensados internamente, sem alterar o lote federal.
+
+Cada compensação interna é uma **transferência pareada**: a origem cede até o saldo disponível na parcela seguinte, e o prestador recebe exatamente o valor cedido. A parte não liquidada permanece pendente. No teste de estresse, 70 transferências contra parcela de 25 mantiveram o total de três lotes em 1500 vacinas e deixaram 45 transferências para o futuro.
+
+A premissa de ressarcimento é +1 por evento externo. Se a origem não recebe aquele tipo de vacina, desconta-se do primeiro tipo de sua parcela que possui recursos. Exemplo real do teste: uma febre amarela aplicada em Frutal para morador de Uberaba levou a parcela de influenza de Uberaba de 25 para 24 e a de febre amarela de Frutal de 10 para 11. Essa troca de tipo é uma interpretação a confirmar.
+
+Para outra UF, a origem simulada persiste o token e o débito por categoria na caixa do município identificado pelo ID. O federal persiste sua ciência. Somente depois do ACK o estado agenda o ressarcimento externo único. O crédito externo é separado dos 500 recursos do lote base e tem como contrapartida a redução de cota da origem. O receptor é um simulador desse débito futuro, não um segundo sistema estadual completo de distribuição.
+
+O teste externo registrou cota seguinte 49 na origem. Reenviar o token não duplica o débito nem o crédito. Após dois lotes de 500, o estado apresentou direitos acumulados de 1001 vacinas: 1000 dos lotes mais um ressarcimento externo já autorizado. A compensação **interna** não modifica essa soma.
+
+## 7 Protocolo federal e tokens
+
+O protocolo é provisório e está isolado em [federacao_protocolo.c](src/estado/federacao_protocolo.c). TCP utiliza linhas, com tratamento de fragmentação, envio parcial, limites e rejeição de quadros inválidos. Inteiros do contrato municipal usam XDR; portas e endereços dos sockets usam ordem de bytes de rede.
+
+```text
+Estado -> federal: OLA MG 13 <periodo>
+Estado -> federal: PERIODO <periodo>
 Federal -> estado: OK
-Federal -> estado: LOTE <periodo> 500
+Federal -> estado: LOTE <periodo> <vacinas> <consultas>
 Estado -> federal: LOTE_ACK <periodo> <1_novo|0_reenvio|-1_erro>
 Federal -> estado: PENDENCIAS?
 Estado -> federal: SYNC <municipio_0_a_9> <RECENTE|DESCONHECIDO> <ultima_contagem>
-Estado -> federal: PENDENCIA <id> <uf_sigla> <usuario_id> <mun_atendimento> <item> 1
-Federal -> origem_mock: a mesma PENDENCIA
-origem_mock -> federal: ACK <id>   (após persistir estado e caixa municipal)
-Federal -> estado: ACK <id>
+Estado -> federal: TOKEN 1 <id_pendencia> <id_usuario> <item> <qtd> <uf_atendimento> |<extensoes>
+Federal -> origem: o mesmo TOKEN
+Origem -> federal: ACK <id_pendencia>
+Federal -> estado: ACK <id_pendencia>
 Estado -> federal: FIM <quantidade>
 Federal -> estado: FECHAMENTO <periodo>
 Estado -> federal: FECHADO <periodo> <pendencias_fechadas>
 ```
 
-A saída `LOTE_ACK` indica aceitação pelo estado, não entrega instantânea a todos os municípios. A foto estadual do estoque é atualizada na próxima sincronização. O simulador de origem deduplica notificações pelo ID da pendência, considerando o único estado remetente deste projeto.
+O cabeçalho do token é fixo e versionado. ID do usuário e serviço/quantidade são o conteúdo básico; ID da pendência e UF remetente permitem correlação. Os add-ons usam `chave=valor`, separados por `;`: `municipio_origem`, `municipio_atendimento`, `periodo`, `uid`. A origem também pode ser derivada do ID. Extensões desconhecidas são ignoradas; campos conhecidos e versão são validados. O UID de 128 bits é a chave de deduplicação dos tokens gerados por este projeto. O ID numérico do ACK é correlacionado no único estado remetente da conexão simulada.
 
-Para testar notificação direta, sem retransmissão federal, recompile todos os fontes com `-DNOTIFICACAO_VIA_FEDERAL=0` e acione a opção estadual `7`; o receptor vem das constantes `NOTIFICACAO_ORIGEM_HOST` e `NOTIFICACAO_ORIGEM_PORTA`. A integração exercita o modo padrão, via federal; a entrega direta não foi exercitada nos cenários. O contrato oficial do professor pode exigir alterações neste protocolo.
+No modo direto, o estado entrega à origem configurada por `NOTIFICACAO_ORIGEM_HOST/PORTA` e envia o token ao federal. O federal pode retransmiti-lo; a deduplicação torna isso seguro. A pendência só é confirmada após ciência federal. O modo direto também foi executado nos cenários, com origem na porta 9200.
 
-## Log encadeado SHA-256
+O estado informa contagem conhecida e sua atualidade. `DESCONHECIDO` não significa zero: é impossível saber exatamente quantos eventos surgiram em um município durante uma partição. Mesmo uma observação recente pode ter ficado desatualizada após a resposta. `-1` significa ausência de contagem conhecida.
 
-Os registros imutáveis ficam na tabela `eventos`, com `anterior` e `hash`; não são os arquivos de log de terminal. A serialização canônica versionada inclui hash anterior, UID, município, sequência, usuário, UF, origem, serviço, tamanho/conteúdo da autorização e instante. O status de sincronização fica fora do hash para permitir ACK. Cada registro depende do anterior.
+## 8 Persistência offline e log
+
+SQLite guarda cadastro estadual, estoque e cache municipal, doses, dívidas, pendências, lotes e transferências. O evento recebe UID aleatório antes do envio. No estado, atendimento, pendência e compensação pertencem à mesma transação. Um reenvio com mesmo UID e conteúdo diferente é recusado. ACKs são individuais: um evento inválido não bloqueia a confirmação de outros eventos válidos no mesmo lote.
+
+Cada evento guarda o **período original** e o sinalizador de emergência. Sincronizar depois de um fechamento não reclassifica o atendimento no mês de recebimento. O lote contém até 32 eventos; filas maiores são drenadas em ciclos posteriores. O status exibido ao usuário consulta o ACK do próprio evento.
+
+O log encadeado SHA-256 está na tabela `eventos`, não no log textual do terminal. O hash v2 inclui UID, município, sequência, pessoa, UF, origem, serviço, autorização, instante, período, emergência e hash anterior. O status de sincronização é mutável e fica fora do hash. Triggers protegem os campos imutáveis e impedem remoção.
 
 ```sh
 ./bin/verificar_log data/uberaba.db 0
-# O segundo argumento é índice interno, 0 para Uberaba e 5 para Frutal.
 ./bin/verificar_log data/uberaba.db 0 HASH_FINAL_GUARDADO_FORA_DO_BANCO
 ```
 
-O verificador abre o banco somente para leitura e retorna 0 se íntegro, 1 se adulterado ou 2 para uso/abertura inválida. Uma âncora externa detecta também remoção do final da cadeia. Sem âncora externa, uma reescrita completa coerente ou truncamento do sufixo não pode ser distinguido de um histórico legítimo. É um log encadeado auditável, **não uma blockchain com consenso distribuído**. Um administrador do banco pode remover triggers; o verificador detecta alterações incompatíveis com os hashes preservados.
+O índice municipal é 0 para Uberaba e 5 para Frutal. O verificador retorna 0 para integridade, 1 para adulteração e 2 para uso/abertura inválidos. Uma âncora externa é necessária para detectar reescrita completa coerente ou truncamento do final. Não há consenso ou blockchain distribuída.
 
-## Estrutura de pastas
+**Bancos da versão anterior não são migrados automaticamente.** O esquema v2 inclui novos campos imutáveis. A abertura recusa bancos antigos sem apagá-los: preserve backup e use arquivos novos para a demonstração. Não apague bancos com eventos pendentes de que ainda precise. `make limpar-dados` só deve ser usado para reiniciar uma demonstração já encerrada.
+
+## 9 Estrutura
 
 ```text
-Makefile              detecção Linux/macOS, compilação e testes
-Dockerfile.test       ambiente Debian para verificar portabilidade
-config/               endpoints padrão do estado
-src/common/           ID, serviços, SQLite, TCP, notificação e SHA-256
-src/estado/           cadastro, lógica, RPC, repasses e conexão federal
-src/municipio/        estoque local, atendimento, FIFO e cliente RPC
-src/usuario/          cliente de terminal da pessoa
-src/rpc/saude.x        contrato ONC RPC; fontes gerados ficam em build/
-src/federacao_mock/   federal simulado e receptor de origem
-tests/                unidades e cenários com processos reais
-bin/                  executáveis (não versionados)
-build/                fontes/objetos gerados (não versionados)
-data/                 bancos e logs de execução (não versionados)
+src/common/          ID, configuração, relógio, token, SQLite, TCP e SHA-256
+src/estado/          cadastro, RPC, compensação, lotes e conexão federal
+src/municipio/       atendimento, estoque, dívida, cache, FIFO e sincronização
+src/usuario/         cliente de terminal
+src/rpc/saude.x      contrato ONC RPC
+src/federacao_mock/  federal e origem externa simulados
+config/             endpoints padrão
+tests/              unidades e cenários com processos reais
+docs/               artigo Word, gerador e evidências de teste
+bin/ e build/       executáveis e código gerado, ignorados pelo Git
+data/               bancos e logs, ignorados pelo Git
 ```
 
-## Testes
+## 10 Testes e saída real
 
 ```sh
-make test               # ID, SHA-256, transações, cotas, CPF e TCP fragmentado
-make test-id-variantes  # 4 configurações de ID, 23 verificações em cada
-make cenarios           # federal + estado + origem simulada + 10 municípios
-make debug              # recompila com AddressSanitizer e UndefinedBehaviorSanitizer
 make test
+make test-id-variantes
 make cenarios
 ```
 
-Os testes de integração usam portas `17200`, `19100`, `19200`, diretório temporário e FIFOs próprios; podem ser alteradas por `SAUDE_TEST_RPC`, `SAUDE_TEST_FED`, `SAUDE_TEST_ORIG`. O teste mata apenas processos que iniciou e preserva evidências. Requer Bash e o executável `sqlite3`.
+Resultado desta adaptação em macOS ARM64/Apple Clang 21 e Debian 12 ARM64/GCC 12: **82 verificações unitárias e 34 de integração**, sem warnings no código próprio. As quatro configurações de ID também passaram: 23 verificações por configuração. As alternativas de acumular consultas, desabilitar emergência e entregar token diretamente foram exercitadas no macOS. Não se certificam outras arquiteturas ou todas as distribuições Linux.
 
-Para reproduzir Linux em Docker:
+Trecho real da integração, com dez municípios:
+
+```text
+OK: c) Uberlândia atendida em Frutal no mesmo estado
+OK: c) compensação interna não altera lote federal = 500
+OK: d) origem externa tem cota seguinte 49 = 49
+OK: d) token reenviado não duplica débito = 1
+OK: h) federal mantém ciência persistente do token = 1
+OK: h) federal recebe fotografia das pendências
+OK: d) reenvio não duplica doses = 5
+OK: e) exatamente 50 vacinas = 50
+OK: e) exatamente 50 consultas = 50
+OK: g) emergência atendida sem estoque
+OK: g) dívida emergencial persistente = 1
+OK: f) renovação mensal concede 50 menos compensação e dívida
+OK: f) dívida quitada pelo lote seguinte = 0
+OK: d) ressarcimento externo autorizado por token, separado do lote base = 1001
+RESULTADO: 34 verificações, 0 falhas
+```
+
+A [saída completa registrada](docs/resultados-testes.txt) contém o resumo unitário e as integrações. Nos testes, erros SQLite `falha injetada`, CPF duplicado e recusa de banco antigo são provocados intencionalmente e têm sua recuperação verificada. O exemplo de sala Uberlândia em Araguari foi exercitado com Uberlândia em Frutal, preservando os dez municípios originais e a mesma regra.
+
+A integração usa portas 17200, 19100 e 19200, diretório temporário e FIFOs próprios. Altere com `SAUDE_TEST_RPC`, `SAUDE_TEST_FED`, `SAUDE_TEST_ORIG`. O teste encerra apenas os processos que iniciou e preserva seus bancos e saídas no diretório informado. Requer Bash e o executável SQLite.
+
+Linux reproduzível:
 
 ```sh
 docker build -f Dockerfile.test -t saude-mg-test .
 docker run --rm saude-mg-test
 ```
 
-A imagem compila e executa as unidades durante o build; a execução roda os cenários. Binários, bancos e credenciais locais não entram na imagem. Para preservar os bancos do contêiner, execute sem `--rm` e use `docker cp` antes de removê-lo.
+O build compila e executa unidades; o contêiner executa os cenários. Para preservar os bancos Linux, execute sem `--rm` e use `docker cp` antes de remover o contêiner. `make debug` habilita sanitizadores para investigações adicionais; os resultados acima são da configuração padrão desta adaptação.
 
-Validação realizada em macOS ARM64 com Apple Clang 21 e Debian 12 ARM64/GCC 12 (Docker): compilação, testes unitários e 23 verificações de integração, incluindo os seis cenários solicitados. O teste das quatro configurações de ID também passou no macOS: 23 verificações por configuração.
+## 11 Artigo técnico
 
-As unidades e a integração também passaram no macOS com AddressSanitizer/UndefinedBehaviorSanitizer, sem avisos do compilador nem erros desses sanitizadores nos registros inspecionados. Isso cobre os cenários executados, não constitui prova de ausência de todos os defeitos.
+[docs/artigo_tecnico.docx](docs/artigo_tecnico.docx) contém capa, resumo, abstract, seções numeradas, diagrama, tabela dos oito cenários, discussão de custos e limitações e referências verificadas. Capa e metadados têm campos a preencher para autores, matrículas e professor. O gerador está em [docs/gerar_artigo.py](docs/gerar_artigo.py).
 
-## Premissas a confirmar com o professor
+Para regenerar após testes:
 
-1. RPC municipal é tratado como requisito: ONC/Sun RPC, TCP, XDR e `.x`; porta fixa sem rpcbind foi mantida do projeto original.
-2. ID padrão 5/13/46; alternativa 5/16/43 e duas ordens são configuráveis. Código estadual usa tabela acadêmica, não IBGE.
-3. CPF base são nove dígitos, sem verificadores, separado da sequência pessoal do ID; nenhum cadastro contém CPF real.
-4. O teto é 50 vacinas **no total** e 50 consultas por município por mês lógico; também limita o estoque disponível de cada categoria. Não há política clínica de intervalo entre doses: um mesmo usuário pode pedir eventos repetidos até a cota esgotar.
-5. Mês é um contador controlado pelo fechamento. Offline mantém o último período conhecido; não recebe nova cota até reconectar.
-6. A parcela inicial de cada tipo é dado de demonstração, não regra do SUS nem do professor. Há 20 usuários fictícios pré-cadastrados.
-7. O lote de demonstração tem 500 vacinas por período. Consultas são cotas locais concedidas pelo estado no mesmo ciclo, sem consumir o lote de vacinas.
-8. Compensação municipal é -1/+1 no próximo repasse; troca de tipo no débito é permitida quando a origem não recebe o tipo usado fora. Débitos/créditos pendentes são carregados.
-9. Para outro estado, notificamos via federal por padrão; o receptor de origem é simulado e persiste a entrega à caixa municipal. Não foi inventado um protocolo oficial nem um cadastro nacional acessível.
-10. Visitantes de outra UF são identificados pelos campos do ID e apresentados como visitantes; a existência do seu cadastro externo não é validada. Offline exige cache prévio, inclusive para visitantes.
-11. Escolha de destino é o menor código municipal com saldo positivo na última foto conhecida; não há distância, rota ou comunicação municipal direta.
-12. Encaminhamento não reserva estoque. O destino verifica novamente e pode recusar se o saldo tiver acabado. Autorizações são de uso único local e não expiram no fechamento.
-13. Município desconectado implica contagem de pendências desconhecida. Não é possível afirmar ausência de eventos criados durante uma partição.
-14. SQLite com log SHA-256 foi adotado para cobrir as duas interpretações de armazenamento. Hashes precisam de âncora externa para provar que um histórico inteiro não foi refeito.
-15. SQLite é propriedade de cada processo; os clientes FIFO são locais. O projeto assume uma instância de cada identidade e uma única instalação do estado.
+```sh
+mkdir -p build
+make test > build/unidades-v2.out 2>&1
+make cenarios > build/integracao-v2.out 2>&1
+docker build -f Dockerfile.test -t saude-mg-test .
+docker run --rm saude-mg-test > build/linux-v2-cenarios.out 2>&1
+docker build -f Dockerfile.docs -t saude-mg-docs .
+docker run --rm -v "$PWD:/work" saude-mg-docs /opt/artifact-venv/bin/python /work/docs/gerar_artigo.py
+```
 
-## Limitações conhecidas
+O gerador recusa evidências incompletas ou com falhas. A entrega foi renderizada com LibreOffice e suas páginas foram inspecionadas visualmente. Imagens e PDF de conferência são intermediários de revisão e não fazem parte da entrega solicitada.
 
-- Protocolo federal provisório; precisa ser comparado com o contrato real do professor antes da integração entre grupos.
-- O estado é MG fixo; a origem externa é um simulador de entrega, sem todo o fluxo de cadastro/estoque de outro grupo. Compensação financeira ou de estoque entre estados não foi especificada e não é calculada; há notificação persistente.
-- Não há autenticação, TLS, controle de acesso por papel, alta disponibilidade ou consenso. Use ambiente acadêmico controlado e dados fictícios.
-- Operações são serializadas pelo laço de eventos. Conexões/envios possuem limites de espera, mas consultas DNS e interação incompleta com menus podem atrasar o processamento. Não é um servidor de produção para clientes hostis.
-- Uma dose física não pode ser tornada atômica com uma transação em disco: o operador deve confirmar o atendimento no programa e reconciliar situações de queda no momento da aplicação.
-- O banco local é essencial para continuidade. UID aleatório evita confundir eventos após recriação, mas apagar apenas o banco municipal perde cache, fila e contadores de repasse. Não há recuperação automática de desastre nem migração de bancos da versão anterior.
-- Para reiniciar a demonstração, encerre todos os processos e use `make limpar-dados`; isso apaga bancos e logs do projeto. Não faça isso com pendências que precisem ser preservadas.
-- Direitos acumulados de repasse e sequências usam inteiros finitos; não se pretende modelar operação indefinida com bilhões de períodos.
-- Testes Linux foram executados em contêiner ARM64; isso não certifica todas as distribuições ou arquiteturas.
+## 12 Premissas e limitações
+
+- ONC/Sun RPC foi adotado para o trecho municipal ainda marcado como interpretação; o contrato federal permanece provisório e precisa ser comparado com o professor.
+- O ID padrão é 5/13/46; alternativas e códigos acadêmicos de UF devem ser iguais em todos os processos.
+- Adotam-se 50 consultas como padrão apesar da anotação alternativa de 100; duração de 30 dias e expiração da sobra são políticas configuráveis.
+- A cota fixa igual é o modo didático solicitado. Não há distribuição per capita nem uso de população real; essa opção permanece trabalho futuro.
+- Emergência habilitada registra dívida, inclusive com identificação provisória. A política clínica e o tratamento real de falta física de insumos não são modelados.
+- Atendimento comum offline usa cache local, inclusive para visitantes. Não há cadastro nacional acessível; o visitante online é identificado pelos campos do ID, sem validar seu cadastro em outro estado.
+- Ressarcimento +1, troca de tipo no débito de vacina e liquidação de excedentes em períodos futuros são premissas contábeis ainda não confirmadas.
+- O estado local é MG fixo. A origem externa simula caixa e débito futuro; não executa todo o cadastro e a distribuição de outro grupo.
+- Relógios devem estar razoavelmente alinhados; não há sincronização de relógios. Os instantes estaduais usam inteiros limitados e exigem adaptação antes de 2038.
+- O destino é escolhido pela última fotografia de saldo, sem reserva. Pode faltar recurso quando a pessoa chegar.
+- Não há TLS, autenticação, consenso, alta disponibilidade ou recuperação automática após perda completa de um banco. UID evita colisão de sequências após recriação, mas não recupera cache, fila ou contadores apagados.
+- Não há migração automática do banco v1 para v2. Sem âncora externa, uma cadeia de hashes completamente reescrita não é prova de imutabilidade absoluta.
+- Os laços são serializados; DNS e entrada incompleta no menu podem atrasar atendimento. Latência e vazão não foram medidas.
