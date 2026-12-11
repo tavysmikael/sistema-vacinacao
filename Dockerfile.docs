@@ -1,0 +1,6 @@
+# Plataforma: Linux ou Unix (macOS). Usa APIs POSIX; NAO roda em Windows.
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv libreoffice-writer poppler-utils fonts-liberation fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+RUN python3 -m venv /opt/artifact-venv && /opt/artifact-venv/bin/pip install --no-cache-dir python-docx pdf2image pillow
+ENV PATH="/opt/artifact-venv/bin:${PATH}"
+WORKDIR /work
